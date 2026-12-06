@@ -80,5 +80,18 @@ export const en = {
   "tools.rentAfford": "Rent affordability",
   "tools.monthlyIncome": "Monthly take-home income (₹)",
   "tools.rentGuide": "A common guide is to keep rent at or below 30% of take-home pay: about {amount} a month.",
+  "tab.search": "Search",
+  "tab.saved": "Saved",
+  "tab.post": "Post",
+  "tab.inbox": "Inbox",
+  "tab.account": "Account",
+  "account.more": "More",
+  "account.tools": "Calculators",
+  "search.save": "Save this search",
+  "search.saved": "Search saved. We will alert you about new matches.",
+  "saved.properties": "Properties",
+  "saved.searches": "Searches",
+  "saved.compare": "Compare selected",
+  "saved.selectToCompare": "Select 2 to 4 properties to compare",
 } as const;
 export type MessageKey = keyof typeof en;

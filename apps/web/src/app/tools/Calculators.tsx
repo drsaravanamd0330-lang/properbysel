@@ -1,17 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
-import { AREA_UNITS, AREA_UNIT_LABEL, convertArea, type AreaUnit } from "@pbs/domain";
+import { AREA_UNITS, AREA_UNIT_LABEL, convertArea, emiBreakdown as emi, type AreaUnit } from "@pbs/domain";
 import { useT } from "@/components/I18n";
 
 const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
-
-/** Standard reducing-balance EMI: P·r·(1+r)^n / ((1+r)^n − 1), r = monthly rate. */
-export function emi(principal: number, annualRatePct: number, years: number) {
-  const n = Math.round(years * 12), r = annualRatePct / 12 / 100;
-  if (principal <= 0 || n <= 0) return { emi: 0, total: 0, interest: 0 };
-  const m = r === 0 ? principal / n : (principal * r * (1 + r) ** n) / ((1 + r) ** n - 1);
-  return { emi: m, total: m * n, interest: m * n - principal };
-}
 
 export function Calculators() {
   const t = useT();
