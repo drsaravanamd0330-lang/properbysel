@@ -4,7 +4,7 @@ Base URL: `http://localhost:4000` in development (`PUBLIC_API_URL` elsewhere). A
 
 **Auth.** `POST /v1/auth/otp/request` then `/v1/auth/otp/verify` returns `{ accessToken, refreshToken, user }`. Send `Authorization: Bearer <accessToken>`. Refresh with `/v1/auth/refresh` (rotates the refresh token). The website never exposes tokens to JavaScript; it calls `/api/proxy/v1/...`, which adds them from httpOnly cookies.
 
-**Errors.** `{ "error": { "code": "VALIDATION", "message": "...", "details": [{ "path": "title", "message": "..." }] } }` with a matching HTTP status (400 validation, 401 signed out, 403 forbidden, 404 not found or not visible to you, 409 state conflict, 410 listing closed, 422 listing incomplete for submit, 429 rate limited).
+**Errors.** `{ "error": { "code": "VALIDATION", "message": "...", "details": [{ "path": "title", "message": "..." }] } }` with a matching HTTP status (400 validation, 401 signed out, 403 forbidden, 404 not found or not visible to you, 409 state conflict, 410 listing closed, 422 listing incomplete for submit, 429 rate limited, 402 listing allowance reached). The website proxy also returns 403 `CSRF` for state-changing requests whose Origin is not the site itself.
 
 **Typed client.** `packages/api-client` wraps every endpoint below with TypeScript types and is used by both the website and the mobile app.
 
@@ -14,12 +14,19 @@ Legend: 🌐 public · 👤 signed in · 🛡 moderator · 🎧 support · 🔑 
 | Method | Path | Who | Purpose |
 |---|---|---|---|
 | POST | /v1/auth/otp/request | 🌐 | Send a code to `{ phone }` (5 per phone per 10 min) |
-| POST | /v1/auth/otp/verify | 🌐 | `{ phone, code, name? }` → tokens; creates the account on first login |
+| POST | /v1/auth/otp/verify | 🌐 | `{ phone, code, name?, mfaCode? }` → tokens; creates the account on first login. Accounts with two-step verification get `401 MFA_REQUIRED` until `mfaCode` is sent (the SMS code is not used up). |
 | POST | /v1/auth/refresh | 🌐 | `{ refreshToken }` → new tokens |
 | POST | /v1/auth/logout | 👤 | Revoke the refresh token |
 | GET / PATCH | /v1/me | 👤 | Profile; PATCH `{ name, email? }` |
 | DELETE | /v1/me | 👤 | `{ "confirm": "DELETE" }` deletes the account (closes listings, signs out everywhere) |
 | POST | /v1/me/push-tokens | 👤 | Register an Expo push token |
+| PUT | /v1/me/locale | 👤 | `{ locale: en|ta|hi }` |
+| POST | /v1/me/mfa/setup, /v1/me/mfa/enable, /v1/me/mfa/disable | 👤 | Authenticator app (TOTP). Enable signs out every session. Staff cannot disable while it is required. Staff sessions without it get `403 MFA_REQUIRED` on staff routes. |
+| GET / PUT | /v1/me/notification-preferences | 👤 | `{ channels: { EMAIL, SMS, WHATSAPP, PUSH } }`; each change is stored as a consent record |
+| GET | /v1/me/listing-allowance | 👤 | `{ limit, used, remaining, source }`. Submitting or renewing past the limit returns `402 LISTING_LIMIT`. |
+| POST | /v1/support/tickets | 👤 | `{ category: GENERAL|ACCOUNT|LISTING|PAYMENT|SAFETY|GRIEVANCE, subject, message, listingId?, orderId? }` |
+| GET | /v1/me/tickets, /v1/tickets/:id | 👤 | Own requests (staff can open any; internal notes hidden from the requester) |
+| POST | /v1/tickets/:id/messages | 👤 🎧 | `{ body, internal? }` (internal notes: staff only) |
 
 ## Discovery
 | Method | Path | Who | Purpose |
@@ -84,4 +91,11 @@ Legend: 🌐 public · 👤 signed in · 🛡 moderator · 🎧 support · 🔑 
 | GET | /v1/admin/metrics | 🔑 | Launch KPIs (demo data excluded) |
 | GET / POST | /v1/admin/orders, /v1/admin/orders/:id/refund | 🔑 | Orders; sandbox refunds (Razorpay refunds are issued in its dashboard) |
 | GET / PUT | /v1/admin/flags[/:key] | 🔑 | Feature flags, e.g. `manual_photoshoot` |
+| GET / PATCH | /v1/admin/tickets[/:id] | 🛡 🎧 🔑 | Support and grievance queue (`status, category, overdue=1`); PATCH `{ status, priority, assigneeId }` |
+| GET / POST / PATCH | /v1/admin/cities, /v1/admin/cities/:id/localities, /v1/admin/localities/:id | 🔑 | City and locality management |
+| GET / PATCH | /v1/admin/plans[/:id] | 🔑 | Prices, duration, quota, on sale (new orders only) |
+| GET / PUT | /v1/admin/notification-templates | 🔑 | Per type and channel; SMS DLT id / WhatsApp template name |
+| GET | /v1/admin/deliveries | 🔑 🎧 | Delivery log; statuses SENT, SIMULATED (dev), NOT_CONFIGURED, SKIPPED, FAILED, PENDING |
+| POST / DELETE | /v1/admin/verifications[/:id] | 🛡 | `{ kind: IDENTITY_REVIEWED|PROPERTY_VISITED|DOCUMENTS_REVIEWED, userId? | listingId?, note }` |
+| GET | /v1/admin/exports/:kind | 🔑 | CSV for `listings`, `orders`, `tickets`; no phone numbers or addresses; audited |
 | GET | /health | 🌐 | Liveness and configured providers |

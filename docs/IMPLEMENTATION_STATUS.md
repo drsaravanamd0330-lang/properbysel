@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated 2026-11-26. Key: **Tested** = covered by an automated test that passed · **Implemented** = built and used manually, no dedicated test · **Simulated** = development substitute only · **Not started** · **Blocked** = needs an external account or decision.
+Updated 2026-12-06. Key: **Tested** = covered by an automated test that passed · **Implemented** = built and used manually, no dedicated test · **Simulated** = development substitute only · **Not started** · **Blocked** = needs an external account or decision.
 
 ## Phase 1–2: first workflow (account → draft → submit → moderate → publish → search → enquire → inbox)
 
@@ -82,12 +82,28 @@ Updated 2026-11-26. Key: **Tested** = covered by an automated test that passed �
 | Business launch package (positioning, pricing, 90-day plan, supply, marketing, KPIs, costs) | Claude Doc linked from FOUNDER_CHECKLIST.md |
 | Unit economics and break-even model (editable, formulas) | docs/business/unit-economics.xlsx |
 
+## Phase 5: launch gaps closed (December 2026)
+
+| Area | Status | Notes |
+|---|---|---|
+| Staff two-step verification (authenticator app, TOTP) | Tested | API tests (RFC 6238 vector, lock-out, login, refresh) + browser E2E. Secrets encrypted at rest. Required outside development; production refuses to switch it off. No recovery codes yet: an admin who loses the phone needs another admin to clear `mfaEnabledAt` in the database. |
+| CSRF protection on the web proxy | Tested | Origin / Sec-Fetch-Site check on every state-changing proxy and auth route (E2E sends a forged Origin and gets 403). |
+| RERA number fields | Tested | Builder sale listings of homes and plots must give one; shown publicly as stated by the advertiser. Web wizard, mobile editor, property pages. |
+| Free listing allowance and Agent Pro quota | Tested | 3 active listings free; Agent Pro raises to its quota. Enforced on submit and renew (402 with an upgrade link). |
+| Notification channels: email, SMS, WhatsApp, push | Tested with simulated providers | Opt-in settings on web and mobile with consent records; queued deliveries with retries and back-off; admin templates and delivery log. Adapters: ZeptoMail, MSG91, WhatsApp Cloud API, Expo push. **None run against a live account.** Development sends are recorded as SIMULATED, never SENT. |
+| Support tickets and grievances | Tested | Web, mobile and admin. Internal staff notes, deadlines, overdue filter, notification on reply. |
+| Admin: cities/localities, plan prices and quotas, verification checks, CSV exports | Tested | Exports exclude phone numbers and addresses and are audit-logged. |
+| Tamil and Hindi | Implemented (partial coverage) | Shared catalogue `packages/i18n`; language picker on web and mobile; `lang` attribute set; machine-translation notice shown. Covers navigation, home, search box, footer, account menus, calculators. Property data, category names and most dashboard pages are still English. **Needs native-speaker review.** |
+| Mobile: saved searches, compare, support, notification settings, calculators, language, two-step login | Tested | Driven in the exported web build at phone size (`e2e/features.e2e.mjs`). Android and iOS bundles compile. |
+| Calculators page (EMI, area units, rent affordability) | Tested | `/tools` on web, Calculators screen on mobile. |
+
 ## Not started yet
 
-Admin MFA; CSRF token on the web proxy; CAPTCHA before OTP; RERA number field; support tickets; Tamil/Hindi localisation; email/WhatsApp notifications and server-side push sending; Agent Pro quota enforcement; saved searches and compare in the mobile app.
+CAPTCHA before OTP; MFA recovery codes; push receipt checking (Expo receipts) and email bounce handling; data export for users (DPDP access request); full Tamil/Hindi coverage and review; Twilio adapter; native Android/iOS builds (need Expo/EAS and Apple accounts).
 
 ## Known limitations
 
 - Web session tokens live in httpOnly cookies via a Next.js proxy route; CSRF relies on SameSite=Lax. A CSRF token should be added before launch.
 - Search uses PostgreSQL `ILIKE`; fine for a city launch, will need full-text or a search index at scale.
+- Rate limits: OTP requests are capped per phone (5 per 10 minutes) and per IP (10 per 10 minutes, in memory). Behind several API instances the IP limit needs a shared store such as Redis.
 - Nothing has been load-tested or security-audited. This is **not production-ready**.

@@ -71,7 +71,7 @@ jobs:
       OTP_PROVIDER: dev
       PAYMENT_PROVIDER: sandbox
       JWT_SECRET: ci-only-secret-not-for-production-0123456789
-      WEB_ORIGIN: http://localhost:3000
+      WEB_ORIGIN: http://localhost:3000,http://localhost:8081
       PUBLIC_API_URL: http://localhost:4000
       API_INTERNAL_URL: http://localhost:4000
       API_LOG: /tmp/api.log
@@ -99,6 +99,18 @@ jobs:
           wait-on -t 60000 http://localhost:4000/health http://localhost:3000
       - run: node e2e/flow.e2e.mjs
       - run: node e2e/admin.e2e.mjs
+      - name: Serve the mobile web export and restart the API (resets the per-IP OTP limit between suites)
+        run: |
+          pnpm --filter @pbs/mobile exec expo export --platform web --output-dir /tmp/expo-web
+          npm install -g serve@14.2.4
+          (nohup serve -s /tmp/expo-web -l 8081 > /tmp/serve.log 2>&1 &)
+          pkill -f "tsx src/server.ts" || true
+          (cd apps/api && nohup pnpm exec tsx src/server.ts > /tmp/api.log 2>&1 &)
+          wait-on -t 60000 http://localhost:4000/health http://localhost:8081
+        env:
+          EXPO_NO_TELEMETRY: "1"
+          EXPO_PUBLIC_API_URL: http://localhost:4000
+      - run: node e2e/features.e2e.mjs
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
