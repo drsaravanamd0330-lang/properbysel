@@ -18,7 +18,7 @@ export interface PublicListing {
   approxLat: number | null; approxLng: number | null; attributes: Record<string, unknown>; amenities: string[];
   bedrooms: number | null; furnishing: string | null; areaSqft: number | null; areaValue: number | null; areaUnit: AreaUnit | null;
   pricePaise: number | null; rentPaise: number | null; leasePaise: number | null; depositPaise: number | null; maintenancePaise: number | null;
-  negotiable: boolean; brokerageDisclosure: string | null; availableFrom: string | null; investmentSuitable: boolean; canShowPhone: boolean;
+  negotiable: boolean; brokerageDisclosure: string | null; reraNumber: string | null; agentReraNumber: string | null; availableFrom: string | null; investmentSuitable: boolean; canShowPhone: boolean;
   isSponsored: boolean; isDemo: boolean; verifications: string[]; media: { id: string; url: string; kind: string; width: number | null; height: number | null }[];
   publishedAt: string | null; updatedAt: string;
 }

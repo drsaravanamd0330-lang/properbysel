@@ -1,3 +1,4 @@
+import { notify } from "../lib/notify";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { moderationDecisionSchema } from "@pbs/validation";
@@ -55,7 +56,7 @@ export async function moderationRoutes(app: FastifyInstance, ctx: AppContext) {
       REQUEST_CHANGES: { title: "Changes requested", body: `A moderator asked for changes to "${l.title}": ${body.note}` },
       REJECT: { title: "Listing not approved", body: `"${l.title}" was not approved: ${body.note}` },
     }[body.decision];
-    await db.notification.create({ data: { userId: l.ownerId, type: `LISTING_${body.decision}`, ...msg, link: `/dashboard/listings/${l.id}` } });
+    await notify(db, { userId: l.ownerId, type: `LISTING_${body.decision}`, ...msg, link: `/dashboard/listings/${l.id}` });
     return { status: to };
   });
 }

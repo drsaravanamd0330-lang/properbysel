@@ -7,20 +7,22 @@ import { buildApp } from "../src/app";
 import { loadConfig } from "../src/config";
 import { DevOtpSender } from "../src/lib/otp";
 import { LocalStorage } from "../src/lib/storage";
+import { DevChannel } from "../src/lib/channels";
 import "../src/db"; // BigInt JSON
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? "postgresql://pbs:pbs@localhost:5432/properbysel_test";
 
-export async function setupApp() {
+export async function setupApp(env: Record<string, string> = {}) {
   const db = new PrismaClient({ datasourceUrl: TEST_DB });
-  const cfg = loadConfig({ DATABASE_URL: TEST_DB, JWT_SECRET: "test-secret-0123456789abcdef", APP_ENV: "test" } as NodeJS.ProcessEnv);
+  const cfg = loadConfig({ DATABASE_URL: TEST_DB, JWT_SECRET: "test-secret-0123456789abcdef", APP_ENV: "test", FREE_LISTING_ALLOWANCE: "100", ...env } as NodeJS.ProcessEnv);
+  const channels = { EMAIL: new DevChannel("EMAIL"), SMS: new DevChannel("SMS"), WHATSAPP: new DevChannel("WHATSAPP"), PUSH: new DevChannel("PUSH") };
   const otp = new DevOtpSender(() => undefined);
   const storage = new LocalStorage(mkdtempSync(join(tmpdir(), "pbs-")));
-  const { app } = await buildApp({ cfg, db, otp, storage, logger: false });
+  const { app } = await buildApp({ cfg, db, otp, storage, channels, logger: false });
   await app.ready();
 
   let phoneSeq = 0;
-  async function login(opts: { roles?: string[]; name?: string } = {}) {
+  async function login(opts: { roles?: string[]; name?: string; mfaCode?: () => string } = {}) {
     const phone = `+9198${String(Date.now()).slice(-5)}${String(phoneSeq++).padStart(3, "0")}`;
     await app.inject({ method: "POST", url: "/v1/auth/otp/request", payload: { phone } });
     const code = otp.outbox.get(phone)!;
@@ -30,7 +32,7 @@ export async function setupApp() {
       for (const role of opts.roles) await db.userRole.create({ data: { userId: body.user.id, role: role as never } });
       // re-login to get a token carrying the new roles
       await app.inject({ method: "POST", url: "/v1/auth/otp/request", payload: { phone } });
-      body = (await app.inject({ method: "POST", url: "/v1/auth/otp/verify", payload: { phone, code: otp.outbox.get(phone)! } })).json();
+      body = (await app.inject({ method: "POST", url: "/v1/auth/otp/verify", payload: { phone, code: otp.outbox.get(phone)!, ...(opts.mfaCode ? { mfaCode: opts.mfaCode() } : {}) } })).json();
     }
     const auth = { authorization: `Bearer ${body.accessToken}` };
     return { id: body.user.id as string, phone, auth, refreshToken: body.refreshToken as string };
@@ -43,7 +45,7 @@ export async function setupApp() {
     return { city, adyar, velachery };
   }
 
-  return { app, db, otp, login, seedGeo };
+  return { app, db, otp, login, seedGeo, cfg, channels };
 }
 
 export const completeRental = (cityId: string, localityId: string, extra: Record<string, unknown> = {}) => ({

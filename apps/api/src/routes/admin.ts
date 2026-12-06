@@ -1,3 +1,4 @@
+import { notify } from "../lib/notify";
 import type { FastifyInstance } from "fastify";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -47,7 +48,7 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
       if (!body.note) throw new HttpError(400, "NOTE_REQUIRED", "Explain to the owner what must change");
       if (["PUBLISHED", "PAUSED"].includes(r.listing.status)) await transition(ctx, r.listing, "TAKE_DOWN", "MODERATOR", u.id);
       await db.report.updateMany({ where: { listingId: r.listing.id, status: { in: ["OPEN", "IN_REVIEW"] } }, data: { status: "ACTIONED", resolution: body.note } });
-      await db.notification.create({ data: { userId: r.listing.ownerId, type: "LISTING_TAKEN_DOWN", title: "Listing hidden for changes", body: `"${r.listing.title}" was hidden after a review: ${body.note}`, link: `/post-property/${r.listing.id}` } });
+      await notify(db, { userId: r.listing.ownerId, type: "LISTING_TAKEN_DOWN", title: "Listing hidden for changes", body: `"${r.listing.title}" was hidden after a review: ${body.note}`, link: `/post-property/${r.listing.id}` });
     }
     await audit(db, u.id, `REPORT_${body.action}`, "Report", r.id, { listingId: r.listingId, note: body.note });
     return db.report.findUniqueOrThrow({ where: { id: r.id } });

@@ -18,14 +18,23 @@ export const otpVerifySchema = z.object({
   phone: phoneSchema,
   code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
   name: z.string().trim().min(2).max(80).optional(),
+  mfaCode: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app").optional(),
 });
+export const mfaCodeSchema = z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app") });
 export const refreshSchema = z.object({ refreshToken: z.string().min(20) });
+export const LOCALES = ["en", "ta", "hi"] as const;
 export const profileSchema = z.object({
   name: z.string().trim().min(2).max(80),
   email: z.email().optional().or(z.literal("")),
+  locale: z.enum(LOCALES).optional(),
 });
 
 // ---------- Listing ----------
+/** RERA registration numbers vary by state (e.g. TN/01/Building/0001/2024, TN/Agent/0123/2023). Format check only; never treated as verified. */
+export const reraSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9/\-. ]{4,58}[A-Z0-9]$/, "Enter the registration number exactly as issued by the RERA authority");
+/** Builders selling homes or plots must state the project's RERA number (default policy; see docs/LEGAL_MATRIX.md). */
+export const reraRequired = (d: { advertiserType?: string; transaction?: string; category?: PropertyCategory }) =>
+  d.advertiserType === "BUILDER" && d.transaction === "SALE" && !!d.category && CATEGORY_GROUP[d.category] !== "COMMERCIAL";
 const money = z.coerce.number().int().nonnegative().max(1_000_000_000_000_00); // paise, up to ₹1 lakh crore
 const area = z.coerce.number().positive().max(1e9);
 
@@ -94,6 +103,8 @@ export const listingDraftSchema = z.object({
   maintenancePaise: money.optional(),
   negotiable: z.boolean().optional(),
   brokerageDisclosure: z.string().trim().max(200).optional(),
+  reraNumber: reraSchema.optional().or(z.literal("")),
+  agentReraNumber: reraSchema.optional().or(z.literal("")),
   availableFrom: z.coerce.date().optional(),
   showPhone: z.boolean().optional(),
   contactConsent: z.boolean().optional(),
@@ -120,6 +131,7 @@ export function validateForSubmit(d: ListingDraftInput & { mediaCount?: number }
   if (d.transaction === "RENT") need(d.rentPaise && d.rentPaise > 0, "rentPaise", "Enter the monthly rent");
   if (d.transaction === "LEASE") need(d.leasePaise && d.leasePaise > 0, "leasePaise", "Enter the lease amount");
   if (d.advertiserType === "AGENT") need(d.brokerageDisclosure, "brokerageDisclosure", "Agents must state the brokerage terms");
+  if (reraRequired(d)) need(d.reraNumber, "reraNumber", "Builders must give the project's RERA registration number");
   if (d.category) {
     const r = attrsSchemaFor(d.category).safeParse(d.attributes ?? {});
     if (!r.success) for (const i of r.error.issues) issues.push({ path: `attributes.${i.path.join(".")}`, message: i.message });

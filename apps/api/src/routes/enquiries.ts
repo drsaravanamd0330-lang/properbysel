@@ -1,3 +1,4 @@
+import { notify } from "../lib/notify";
 import type { FastifyInstance } from "fastify";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -40,7 +41,7 @@ export async function enquiryRoutes(app: FastifyInstance, ctx: AppContext) {
         const conv = await tx.conversation.create({ data: { participants: { create: [{ userId: u.id, lastReadAt: new Date() }, { userId: l.ownerId }] } } });
         await tx.message.create({ data: { conversationId: conv.id, senderId: u.id, body: body.message } });
         const e = await tx.enquiry.create({ data: { listingId, buyerId: u.id, advertiserId: l.ownerId, conversationId: conv.id, message: body.message, shareBuyerPhone: body.shareMyPhone, idempotencyKey: idemKey } });
-        await tx.notification.create({ data: { userId: l.ownerId, type: "NEW_ENQUIRY", title: "New enquiry", body: `Someone is interested in "${l.title}"`, link: `/dashboard/inbox/${e.id}` } });
+        await notify(tx, { userId: l.ownerId, type: "NEW_ENQUIRY", title: "New enquiry", body: `Someone is interested in "${l.title}"`, link: `/dashboard/inbox/${e.id}` });
         return e;
       });
       reply.code(201);
@@ -139,7 +140,7 @@ export async function enquiryRoutes(app: FastifyInstance, ctx: AppContext) {
     await db.conversation.update({ where: { id }, data: { updatedAt: new Date() } });
     if (conv.enquiry) await db.enquiry.update({ where: { id: conv.enquiry.id }, data: { updatedAt: new Date() } });
     const other = conv.participants.find((p) => p.userId !== u.id);
-    if (other) await db.notification.create({ data: { userId: other.userId, type: "NEW_MESSAGE", title: "New message", body: conv.enquiry?.listing.title ? `About "${conv.enquiry.listing.title}"` : "You have a new message", link: `/dashboard/messages/${id}` } });
+    if (other) await notify(db, { userId: other.userId, type: "NEW_MESSAGE", title: "New message", body: conv.enquiry?.listing.title ? `About "${conv.enquiry.listing.title}"` : "You have a new message", link: `/dashboard/messages/${id}` });
     reply.code(201);
     return { id: m.id, body: m.body, at: m.createdAt, fromMe: true };
   });
@@ -161,7 +162,7 @@ export async function enquiryRoutes(app: FastifyInstance, ctx: AppContext) {
     if (e.listing.status !== "PUBLISHED") throw conflict("Visits can only be requested for live listings");
     const v = await db.visitRequest.create({ data: { enquiryId: e.id, requestedBy: u.id, proposedAt: body.proposedAt, note: body.note ?? null } });
     const other = e.buyerId === u.id ? e.advertiserId : e.buyerId;
-    await db.notification.create({ data: { userId: other, type: "VISIT_REQUESTED", title: "Visit requested", body: `For "${e.listing.title}" on ${body.proposedAt.toISOString().slice(0, 16).replace("T", " ")}`, link: `/dashboard/messages/${e.conversationId}` } });
+    await notify(db, { userId: other, type: "VISIT_REQUESTED", title: "Visit requested", body: `For "${e.listing.title}" on ${body.proposedAt.toISOString().slice(0, 16).replace("T", " ")}`, link: `/dashboard/messages/${e.conversationId}` });
     reply.code(201);
     return v;
   });
@@ -196,6 +197,8 @@ export async function enquiryRoutes(app: FastifyInstance, ctx: AppContext) {
         break;
     }
     const updated = await db.visitRequest.update({ where: { id: v.id }, data });
+    const otherParty = v.enquiry.buyerId === u.id ? v.enquiry.advertiserId : v.enquiry.buyerId;
+    await notify(db, { userId: otherParty, type: "VISIT_UPDATED", title: "Visit update", body: `Your visit request is now ${updated.status.toLowerCase().replace(/_/g, " ")}.`, link: `/dashboard/messages/${v.enquiry.conversationId}` });
     if (updated.status === "ACCEPTED" && v.enquiry.stage === "NEW" || updated.status === "ACCEPTED" && v.enquiry.stage === "CONTACTED") {
       await db.enquiry.update({ where: { id: v.enquiry.id }, data: { stage: "VISIT_SCHEDULED" } });
     }
