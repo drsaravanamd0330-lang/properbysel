@@ -63,6 +63,29 @@ export async function transition(ctx: AppContext, l: Listing, action: ListingAct
   return to;
 }
 
+/** Listings that count against the advertiser's allowance. */
+const ACTIVE_STATUSES: ListingStatus[] = ["PENDING_REVIEW", "CHANGES_REQUESTED", "PUBLISHED", "PAUSED"];
+
+/**
+ * Free allowance, or the largest active subscription quota if higher (e.g. Agent Pro: 20).
+ * Checked on submit and renew so a draft can always be saved.
+ */
+export async function listingAllowance(ctx: AppContext, userId: string, excludeListingId?: string) {
+  const now = new Date();
+  const subs = await ctx.db.entitlement.findMany({ where: { userId, kind: "ADVERTISER_SUBSCRIPTION", revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } }, include: { order: { include: { plan: true } } } });
+  const subQuota = Math.max(0, ...subs.map((s) => s.order.plan.listingQuota ?? 0));
+  const limit = Math.max(ctx.cfg.FREE_LISTING_ALLOWANCE, subQuota);
+  const used = await ctx.db.listing.count({ where: { ownerId: userId, isDemo: false, status: { in: ACTIVE_STATUSES }, ...(excludeListingId ? { id: { not: excludeListingId } } : {}) } });
+  return { limit, used, remaining: Math.max(0, limit - used), source: subQuota > ctx.cfg.FREE_LISTING_ALLOWANCE ? "subscription" : "free" };
+}
+
+async function enforceAllowance(ctx: AppContext, userId: string, listingId: string) {
+  const a = await listingAllowance(ctx, userId, listingId);
+  if (a.remaining <= 0) {
+    throw new HttpError(402, "LISTING_LIMIT", `You have ${a.used} active listings, which is your limit of ${a.limit}. Close or archive one, or upgrade to Agent Pro on the pricing page.`, { ...a, upgradeUrl: "/pricing" });
+  }
+}
+
 const actionSchema = z.object({ action: z.enum(["PAUSE", "RESUME", "MARK_SOLD", "MARK_RENTED", "ARCHIVE", "RENEW"]) });
 
 export async function listingRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -80,6 +103,8 @@ export async function listingRoutes(app: FastifyInstance, ctx: AppContext) {
     reply.code(201);
     return ownerListing(await db.listing.findUniqueOrThrow({ where: { id: l.id }, include }));
   });
+
+  app.get("/v1/me/listing-allowance", async (req) => listingAllowance(ctx, requireUser(req).id));
 
   app.get("/v1/me/listings", async (req) => {
     const u = requireUser(req);
@@ -133,6 +158,7 @@ export async function listingRoutes(app: FastifyInstance, ctx: AppContext) {
     if (actor !== "OWNER") throw forbidden();
     const issues = validateForSubmit({ ...fromRow(l), mediaCount: l.media.length });
     if (issues.length) throw new HttpError(422, "INCOMPLETE", "Some details are missing", issues);
+    if (l.status === "DRAFT") await enforceAllowance(ctx, u.id, l.id);
     await transition(ctx, l, "SUBMIT", "OWNER", u.id);
     return ownerListing(await db.listing.findUniqueOrThrow({ where: { id: l.id }, include }));
   });
@@ -141,6 +167,7 @@ export async function listingRoutes(app: FastifyInstance, ctx: AppContext) {
     const u = requireUser(req);
     const { action } = actionSchema.parse(req.body);
     const { l, actor } = await loadOwned(ctx, (req.params as { id: string }).id, u);
+    if (action === "RENEW" && actor === "OWNER") await enforceAllowance(ctx, u.id, l.id);
     await transition(ctx, l, action, actor, u.id);
     return ownerListing(await db.listing.findUniqueOrThrow({ where: { id: l.id }, include }));
   });
@@ -163,6 +190,8 @@ function toData(b: ListingDraftInput): Prisma.ListingUncheckedUpdateInput & Pris
     if (b[k] !== undefined) d[k] = BigInt(b[k]!);
   }
   if (b.postcode === "") d.postcode = null;
+  if (b.reraNumber === "") d.reraNumber = null;
+  if (b.agentReraNumber === "") d.agentReraNumber = null;
   return d as Prisma.ListingUncheckedUpdateInput & Prisma.ListingUncheckedCreateInput;
 }
 
@@ -176,5 +205,6 @@ export function fromRow(l: Listing): ListingDraftInput {
     rentPaise: l.rentPaise === null ? undefined : Number(l.rentPaise),
     leasePaise: l.leasePaise === null ? undefined : Number(l.leasePaise),
     brokerageDisclosure: opt(l.brokerageDisclosure),
+    reraNumber: opt(l.reraNumber), agentReraNumber: opt(l.agentReraNumber),
   };
 }

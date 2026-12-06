@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, FlatList, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { useAuth } from "@/lib/auth";
+import { useT } from "@/lib/i18n";
 import { CATEGORY_LABEL, PROPERTY_CATEGORIES } from "@pbs/domain";
 import { ApiError, type City, type PublicListing } from "@pbs/api-client";
 import { api } from "@/lib/api";
@@ -9,11 +12,28 @@ import { Button, Chip, Empty, ErrorBox, ListingCard, Loading, s } from "@/compon
 const SORTS = [["relevance", "Relevance"], ["newest", "Newest"], ["price_asc", "Price ↑"], ["price_desc", "Price ↓"]] as const;
 
 export default function Search() {
+  // Saved searches open this tab with their filters as route params.
+  const params = useLocalSearchParams<{ city?: string; transaction?: string; category?: string; q?: string }>();
+  const { me } = useAuth();
+  const t = useT();
   const [cities, setCities] = useState<City[]>([]);
-  const [city, setCity] = useState("chennai");
-  const [tx, setTx] = useState<"RENT" | "SALE" | "">("RENT");
-  const [category, setCategory] = useState<string>("");
-  const [q, setQ] = useState("");
+  const [city, setCity] = useState(params.city ?? "chennai");
+  const [tx, setTx] = useState<"RENT" | "SALE" | "">(params.transaction === "SALE" ? "SALE" : params.transaction === "" ? "" : "RENT");
+  const [category, setCategory] = useState<string>(params.category ?? "");
+  const [q, setQ] = useState(params.q ?? "");
+  useEffect(() => {
+    if (params.city) setCity(params.city);
+    if (params.transaction !== undefined) setTx(params.transaction === "SALE" ? "SALE" : params.transaction === "RENT" ? "RENT" : "");
+    if (params.category !== undefined) setCategory(params.category);
+    if (params.q !== undefined) setQ(params.q);
+  }, [params.city, params.transaction, params.category, params.q]);
+  async function saveSearch() {
+    if (!me) { router.push("/login"); return; }
+    const query: Record<string, unknown> = { city };
+    if (tx) query.transaction = tx; if (category) query.category = category; if (q.trim()) query.q = q.trim();
+    const name = [tx === "SALE" ? "Buy" : tx === "RENT" ? "Rent" : "All", category ? CATEGORY_LABEL[category as keyof typeof CATEGORY_LABEL] : "", q.trim(), cities.find((c) => c.slug === city)?.name ?? city].filter(Boolean).join(" · ");
+    try { await api.saved.create(name.slice(0, 80), query, true); Alert.alert(t("search.saved")); } catch (e) { Alert.alert(e instanceof ApiError ? e.message : "Could not save"); }
+  }
   const [sort, setSort] = useState<string>("relevance");
   const [items, setItems] = useState<PublicListing[]>([]);
   const [page, setPage] = useState(1);
@@ -46,7 +66,10 @@ export default function Search() {
         {PROPERTY_CATEGORIES.map((c) => <Chip key={c} label={CATEGORY_LABEL[c]} selected={category === c} onPress={() => setCategory(c)} />)}
       </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{SORTS.map(([v, l]) => <Chip key={v} label={l} selected={sort === v} onPress={() => setSort(v)} />)}</ScrollView>
-      <Text style={s.muted} accessibilityLiveRegion="polite">{loading && page === 1 ? "Searching…" : `${total} properties`}</Text>
+      <View style={[s.row, { justifyContent: "space-between" }]}>
+        <Text style={s.muted} accessibilityLiveRegion="polite">{loading && page === 1 ? "Searching…" : `${total} properties`}</Text>
+        <Button title={t("search.save")} variant="ghost" onPress={saveSearch} style={{ minHeight: 38 }} />
+      </View>
       {error && <ErrorBox message={error} retry={() => load(1)} />}
     </View>
   );

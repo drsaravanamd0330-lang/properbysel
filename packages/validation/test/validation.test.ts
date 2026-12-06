@@ -23,3 +23,18 @@ describe("submit validation", () => {
 describe("search query", () => {
   it("defaults", () => expect(searchQuerySchema.parse({})).toMatchObject({ sort: "relevance", page: 1, pageSize: 20 }));
 });
+
+import { reraSchema, reraRequired } from "../src/index";
+import { describe as d2, it as i2, expect as e2 } from "vitest";
+d2("RERA", () => {
+  i2("normalises case and rejects junk", () => {
+    e2(reraSchema.parse(" tn/01/building/0001/2024 ")).toBe("TN/01/BUILDING/0001/2024");
+    e2(reraSchema.safeParse("x").success).toBe(false);
+  });
+  i2("is required only for builders selling homes or land", () => {
+    e2(reraRequired({ advertiserType: "BUILDER", transaction: "SALE", category: "APARTMENT" })).toBe(true);
+    e2(reraRequired({ advertiserType: "BUILDER", transaction: "RENT", category: "APARTMENT" })).toBe(false);
+    e2(reraRequired({ advertiserType: "OWNER", transaction: "SALE", category: "VILLA" })).toBe(false);
+    e2(reraRequired({ advertiserType: "BUILDER", transaction: "SALE", category: "SHOP" })).toBe(false);
+  });
+});

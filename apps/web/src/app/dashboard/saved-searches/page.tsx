@@ -12,7 +12,7 @@ export default function SavedSearches() {
   return (
     <div className="stack">
       <h1 style={{ margin: 0 }}>Saved searches</h1>
-      <p className="muted small">We check for new matching listings every 15 minutes and send an in-app notification. Email and SMS alerts are not switched on yet.</p>
+      <p className="muted small">We check for new matching listings every 15 minutes and send an in-app notification. To also get them by push, email, SMS or WhatsApp, switch those on in <Link href="/dashboard/notification-settings">notification settings</Link>.</p>
       {loading && <Loading />}
       {error && <ErrorBox error={error} retry={reload} />}
       {data && data.items.length === 0 && <div className="empty card"><h2>No saved searches</h2><p>Run a search and choose “Save search”.</p><Link className="btn btn-primary" href="/search?city=chennai">Search Chennai</Link></div>}

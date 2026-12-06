@@ -4,6 +4,9 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { BRAND, SITE_URL } from "@/lib/config";
+import { getLocale } from "@/lib/i18n";
+import { I18nProvider } from "@/components/I18n";
+import { LOCALE_TAG, LOCALE_NAME, MACHINE_TRANSLATED, translate } from "@pbs/i18n";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -13,15 +16,19 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#0B2545", width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
   return (
-    <html lang="en-IN">
+    <html lang={LOCALE_TAG[locale]}>
       <body>
+        <I18nProvider locale={locale}>
         <a className="skip" href="#main">Skip to content</a>
         <Header />
+        {MACHINE_TRANSLATED.includes(locale) && <div className="mt-notice small" role="note" lang={LOCALE_TAG[locale]}>{translate(locale, "lang.reviewNotice", { language: LOCALE_NAME[locale] })}</div>}
         <OfflineBanner />
         <main id="main">{children}</main>
         <Footer />
+        </I18nProvider>
       </body>
     </html>
   );

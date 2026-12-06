@@ -6,7 +6,7 @@ import multipart from "@fastify/multipart";
 import { ZodError } from "zod";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { loadConfig, type Config } from "./config";
-import { TokenService } from "./lib/auth";
+import { TokenService, applyMfaPolicy } from "./lib/auth";
 import { createOtpSender, type OtpSender } from "./lib/otp";
 import { createStorage, type Storage } from "./lib/storage";
 import { HttpError } from "./lib/errors";
@@ -21,8 +21,10 @@ import { paymentRoutes } from "./routes/payments";
 import { adminRoutes } from "./routes/admin";
 import { savedRoutes } from "./routes/saved";
 import { createPaymentProvider, type PaymentProvider } from "./lib/payments";
+import { createChannels, type Channels } from "./lib/channels";
+import { opsRoutes } from "./routes/ops";
 
-export interface BuildOptions { cfg?: Config; db: PrismaClient; otp?: OtpSender; storage?: Storage; payments?: PaymentProvider; logger?: boolean }
+export interface BuildOptions { cfg?: Config; db: PrismaClient; otp?: OtpSender; storage?: Storage; payments?: PaymentProvider; channels?: Channels; logger?: boolean }
 
 export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstance; ctx: AppContext }> {
   const cfg = opts.cfg ?? loadConfig();
@@ -37,6 +39,7 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
     otp: opts.otp ?? createOtpSender(cfg, (m) => app.log.warn(m)),
     storage: opts.storage ?? createStorage(cfg),
     payments: opts.payments ?? createPaymentProvider(cfg),
+    channels: opts.channels ?? createChannels(cfg, (m) => app.log.info(m)),
   };
 
   await app.register(helmet, { crossOriginResourcePolicy: { policy: "cross-origin" } });
@@ -47,7 +50,7 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
   app.decorateRequest("authUser", null);
   app.addHook("onRequest", async (req) => {
     const h = req.headers.authorization;
-    req.authUser = h?.startsWith("Bearer ") ? await ctx.tokens.verify(h.slice(7)) : null;
+    req.authUser = applyMfaPolicy(h?.startsWith("Bearer ") ? await ctx.tokens.verify(h.slice(7)) : null, cfg.STAFF_MFA_REQUIRED === "true");
   });
 
   app.setErrorHandler((err, req, reply) => {
@@ -62,7 +65,7 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
     return reply.code(500).send({ error: { code: "INTERNAL", message: "Something went wrong. Please try again." } });
   });
 
-  app.get("/health", async () => ({ ok: true, env: cfg.APP_ENV, otp: ctx.otp.name, storage: cfg.STORAGE_PROVIDER, payments: ctx.payments.name }));
+  app.get("/health", async () => ({ ok: true, env: cfg.APP_ENV, otp: ctx.otp.name, storage: cfg.STORAGE_PROVIDER, payments: ctx.payments.name, notifications: Object.fromEntries(Object.entries(ctx.channels).map(([k, v]) => [k, v.name])) }));
 
   await authRoutes(app, ctx);
   await listingRoutes(app, ctx);
@@ -73,5 +76,6 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
   await paymentRoutes(app, ctx);
   await adminRoutes(app, ctx);
   await savedRoutes(app, ctx);
+  await opsRoutes(app, ctx);
   return { app, ctx };
 }

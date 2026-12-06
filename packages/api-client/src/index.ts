@@ -18,7 +18,7 @@ export interface PublicListing {
   approxLat: number | null; approxLng: number | null; attributes: Record<string, unknown>; amenities: string[];
   bedrooms: number | null; furnishing: string | null; areaSqft: number | null; areaValue: number | null; areaUnit: AreaUnit | null;
   pricePaise: number | null; rentPaise: number | null; leasePaise: number | null; depositPaise: number | null; maintenancePaise: number | null;
-  negotiable: boolean; brokerageDisclosure: string | null; availableFrom: string | null; investmentSuitable: boolean; canShowPhone: boolean;
+  negotiable: boolean; brokerageDisclosure: string | null; reraNumber: string | null; agentReraNumber: string | null; availableFrom: string | null; investmentSuitable: boolean; canShowPhone: boolean;
   isSponsored: boolean; isDemo: boolean; verifications: string[]; media: { id: string; url: string; kind: string; width: number | null; height: number | null }[];
   publishedAt: string | null; updatedAt: string;
 }
@@ -56,7 +56,26 @@ export interface ConversationView {
   participants: { id: string; name: string; isMe: boolean }[]; blocked: boolean; visits: Visit[];
   messages: { id: string; body: string; at: string; fromMe: boolean }[];
 }
-export interface Me { id: string; name: string | null; phone: string; email: string | null; roles: string[] }
+export interface Me {
+  id: string; name: string | null; phone: string; email: string | null; roles: string[]; locale?: string; lockedStaffRoles?: string[];
+  mfa?: { enabled: boolean; thisSession: boolean; requiredForStaff: boolean };
+}
+export type Channel = "EMAIL" | "SMS" | "WHATSAPP" | "PUSH";
+export interface NotificationPrefs { channels: Record<Channel, boolean>; readiness: Record<Channel, string>; providers: Record<Channel, string>; note: string }
+export type TicketCategory = "GENERAL" | "ACCOUNT" | "LISTING" | "PAYMENT" | "SAFETY" | "GRIEVANCE";
+export type TicketStatus = "OPEN" | "IN_PROGRESS" | "WAITING_ON_USER" | "RESOLVED" | "CLOSED";
+export interface TicketSummary { id: string; number: number; category: TicketCategory; subject: string; status: TicketStatus; updatedAt: string; resolveDueAt: string | null }
+export interface Ticket extends TicketSummary {
+  priority: number; listingId: string | null; orderId: string | null; createdAt: string; ackDueAt: string | null; acknowledgedAt: string | null; resolvedAt: string | null;
+  requester: { id: string; name: string | null }; assignee: { id: string; name: string | null } | null;
+  messages: { id: string; body: string; internal: boolean; createdAt: string; author: { id: string; name: string | null }; fromStaff: boolean }[];
+}
+export interface AdminTicket { id: string; number: number; category: TicketCategory; subject: string; status: TicketStatus; priority: number; createdAt: string; requester: { id: string; name: string | null }; assignee: { id: string; name: string | null } | null; ackDueAt: string | null; resolveDueAt: string | null; ackOverdue: boolean; resolveOverdue: boolean }
+export interface AdminCity { id: string; name: string; slug: string; state: string; isActive: boolean; listingCount: number; localities: { id: string; name: string; slug: string; postcodes: string[] }[] }
+export interface AdminPlan { id: string; code: string; name: string; description: string; kind: Plan["kind"]; pricePaise: number; durationDays: number; listingQuota: number | null; isActive: boolean; featureFlag: string | null }
+export interface NotificationTemplate { id: string; type: string; channel: Channel; subject: string | null; body: string; providerTemplateId: string | null; isActive: boolean; updatedAt: string }
+export interface Delivery { id: string; channel: Channel; type: string; title: string; status: string; attempts: number; lastError: string | null; createdAt: string; sentAt: string | null }
+export interface Allowance { limit: number; used: number; remaining: number; source: "free" | "subscription" }
 export interface City { id: string; name: string; slug: string; state: string }
 export interface Locality { id: string; name: string; slug: string; postcodes: string[] }
 export interface Notification { id: string; type: string; title: string; body: string; link: string | null; readAt: string | null; createdAt: string }
@@ -104,13 +123,20 @@ export function createClient(opts: ClientOptions) {
     raw: req,
     auth: {
       requestOtp: (phone: string) => req<{ sent: boolean; provider: string; expiresInSeconds: number }>("POST", "/v1/auth/otp/request", { phone }),
-      verifyOtp: (phone: string, code: string, name?: string) => req<{ accessToken: string; refreshToken: string; roles: string[]; user: { id: string; name: string | null; phone: string }; isNew: boolean }>("POST", "/v1/auth/otp/verify", { phone, code, name }),
+      verifyOtp: (phone: string, code: string, name?: string, mfaCode?: string) => req<{ accessToken: string; refreshToken: string; roles: string[]; user: { id: string; name: string | null; phone: string }; isNew: boolean }>("POST", "/v1/auth/otp/verify", { phone, code, name, mfaCode }),
       refresh: (refreshToken: string) => req<{ accessToken: string; refreshToken: string; roles: string[] }>("POST", "/v1/auth/refresh", { refreshToken }, { retry: false }),
       logout: (refreshToken: string) => req<{ ok: true }>("POST", "/v1/auth/logout", { refreshToken }),
     },
     me: {
       get: () => req<Me>("GET", "/v1/me"),
-      update: (b: { name: string; email?: string }) => req<Me>("PATCH", "/v1/me", b),
+      update: (b: { name: string; email?: string; locale?: string }) => req<Me>("PATCH", "/v1/me", b),
+      mfaSetup: () => req<{ secret: string; otpauthUri: string }>("POST", "/v1/me/mfa/setup"),
+      mfaEnable: (code: string) => req<{ enabled: true; reLoginRequired: boolean }>("POST", "/v1/me/mfa/enable", { code }),
+      mfaDisable: (code: string) => req<{ enabled: false }>("POST", "/v1/me/mfa/disable", { code }),
+      notificationPrefs: () => req<NotificationPrefs>("GET", "/v1/me/notification-preferences"),
+      setNotificationPrefs: (channels: Partial<Record<Channel, boolean>>) => req<{ ok: true }>("PUT", "/v1/me/notification-preferences", { channels }),
+      allowance: () => req<Allowance>("GET", "/v1/me/listing-allowance"),
+      tickets: () => req<{ items: TicketSummary[] }>("GET", "/v1/me/tickets"),
       deleteAccount: () => req<{ deleted: true }>("DELETE", "/v1/me", { confirm: "DELETE" }),
       listings: (status?: string) => req<{ items: OwnerListing[] }>("GET", `/v1/me/listings${qs({ status })}`),
       inbox: () => req<{ items: InboxItem[] }>("GET", "/v1/me/inbox"),
@@ -161,6 +187,11 @@ export function createClient(opts: ClientOptions) {
       update: (id: string, b: { alerts?: boolean; name?: string }) => req<SavedSearch>("PATCH", `/v1/me/saved-searches/${id}`, b),
       remove: (id: string) => req<{ ok: true }>("DELETE", `/v1/me/saved-searches/${id}`),
     },
+    support: {
+      create: (b: { category: TicketCategory; subject: string; message: string; listingId?: string; orderId?: string }) => req<Ticket>("POST", "/v1/support/tickets", b),
+      get: (id: string) => req<Ticket>("GET", `/v1/tickets/${id}`),
+      reply: (id: string, body: string, internal = false) => req<Ticket>("POST", `/v1/tickets/${id}/messages`, { body, internal }),
+    },
     compare: (ids: string[]) => req<{ items: PublicListing[]; unavailable: string[] }>("GET", `/v1/compare?ids=${ids.map(encodeURIComponent).join(",")}`),
     billing: {
       plans: () => req<{ items: Plan[] }>("GET", "/v1/plans"),
@@ -182,8 +213,21 @@ export function createClient(opts: ClientOptions) {
       flags: () => req<{ items: { key: string; enabled: boolean }[] }>("GET", "/v1/admin/flags"),
       setFlag: (key: string, enabled: boolean) => req<{ key: string; enabled: boolean }>("PUT", `/v1/admin/flags/${key}`, { enabled }),
       queue: (status = "PENDING_REVIEW", page = 1) => req<{ items: (OwnerListing & { ownerPhone: string })[]; total: number; page: number }>("GET", `/v1/admin/listings${qs({ status, page })}`),
-      listing: (id: string) => req<OwnerListing & { owner: { id: string; name: string | null; phone: string; memberSince: string; listingCount: number }; documents: { id: string; label: string; mimeType: string; bytes: number }[]; checks: { path: string; message: string }[]; reviews: { id: string; decision: string; note: string | null; createdAt: string; moderator: { name: string | null } }[]; reports: { id: string; reason: string; details: string | null; status: string; createdAt: string }[] }>("GET", `/v1/admin/listings/${id}`),
+      listing: (id: string) => req<OwnerListing & { verificationRecords: { id: string; kind: string; note: string | null; createdAt: string }[]; owner: { id: string; name: string | null; phone: string; memberSince: string; listingCount: number }; documents: { id: string; label: string; mimeType: string; bytes: number }[]; checks: { path: string; message: string }[]; reviews: { id: string; decision: string; note: string | null; createdAt: string; moderator: { name: string | null } }[]; reports: { id: string; reason: string; details: string | null; status: string; createdAt: string }[] }>("GET", `/v1/admin/listings/${id}`),
       decide: (id: string, decision: "APPROVE" | "REQUEST_CHANGES" | "REJECT", note?: string) => req<{ status: ListingStatus }>("POST", `/v1/admin/listings/${id}/decision`, { decision, note }),
+      tickets: (f: { status?: string; category?: string; overdue?: string } = {}) => req<{ items: AdminTicket[] }>("GET", `/v1/admin/tickets${qs(f)}`),
+      updateTicket: (id: string, b: { status?: TicketStatus; priority?: number; assigneeId?: string | null }) => req<{ id: string }>("PATCH", `/v1/admin/tickets/${id}`, b),
+      cities: () => req<{ items: AdminCity[] }>("GET", "/v1/admin/cities"),
+      createCity: (b: { name: string; state: string; isActive?: boolean }) => req<AdminCity>("POST", "/v1/admin/cities", b),
+      updateCity: (id: string, b: { name?: string; state?: string; isActive?: boolean }) => req<AdminCity>("PATCH", `/v1/admin/cities/${id}`, b),
+      createLocality: (cityId: string, b: { name: string; postcodes?: string[] }) => req<{ id: string }>("POST", `/v1/admin/cities/${cityId}/localities`, b),
+      plans: () => req<{ items: AdminPlan[] }>("GET", "/v1/admin/plans"),
+      updatePlan: (id: string, b: Partial<Pick<AdminPlan, "name" | "description" | "pricePaise" | "durationDays" | "listingQuota" | "isActive">>) => req<AdminPlan>("PATCH", `/v1/admin/plans/${id}`, b),
+      templates: () => req<{ items: NotificationTemplate[]; providers: Record<Channel, string>; variables: string[] }>("GET", "/v1/admin/notification-templates"),
+      setTemplate: (b: { type: string; channel: Channel; subject?: string | null; body: string; providerTemplateId?: string | null; isActive: boolean }) => req<NotificationTemplate>("PUT", "/v1/admin/notification-templates", b),
+      deliveries: (f: { status?: string; channel?: string } = {}) => req<{ items: Delivery[]; last7d: { channel: Channel; status: string; count: number }[]; providers: Record<Channel, string> }>("GET", `/v1/admin/deliveries${qs(f)}`),
+      addVerification: (b: { kind: "IDENTITY_REVIEWED" | "PROPERTY_VISITED" | "DOCUMENTS_REVIEWED"; userId?: string; listingId?: string; note: string }) => req<{ id: string }>("POST", "/v1/admin/verifications", b),
+      removeVerification: (id: string) => req<{ ok: true }>("DELETE", `/v1/admin/verifications/${id}`),
       documentUrl: (docId: string) => req<{ url: string; expiresInSeconds: number }>("GET", `/v1/documents/${docId}/url`),
     },
   };

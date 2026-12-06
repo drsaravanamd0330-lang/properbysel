@@ -11,7 +11,7 @@ import { C } from "@/lib/theme";
 export default function Login() {
   const { signIn } = useAuth();
   const [step, setStep] = useState<"phone" | "code">("phone");
-  const [phone, setPhone] = useState(""); const [code, setCode] = useState(""); const [name, setName] = useState("");
+  const [phone, setPhone] = useState(""); const [code, setCode] = useState(""); const [name, setName] = useState(""); const [mfa, setMfa] = useState(""); const [needMfa, setNeedMfa] = useState(false);
   const [agree, setAgree] = useState(false); const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null); const [info, setInfo] = useState<string | null>(null);
 
@@ -26,8 +26,11 @@ export default function Login() {
   }
   async function verify() {
     setErr(null); setBusy(true);
-    try { const r = await api.auth.verifyOtp(phone, code, name.trim() || undefined); await signIn(r); router.back(); }
-    catch (e) { setErr(e instanceof ApiError ? e.message : "Could not verify"); } finally { setBusy(false); }
+    try { const r = await api.auth.verifyOtp(phone, code, name.trim() || undefined, needMfa ? mfa : undefined); await signIn(r); router.back(); }
+    catch (e) {
+      if (e instanceof ApiError && e.body.code === "MFA_REQUIRED") { setNeedMfa(true); setInfo("This account uses two-step verification. Enter the code from your authenticator app."); return; }
+      setErr(e instanceof ApiError ? e.message : "Could not verify");
+    } finally { setBusy(false); }
   }
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -41,6 +44,7 @@ export default function Login() {
         </> : <>
           {info && <Text style={[s.muted, { marginBottom: 12 }]} accessibilityLiveRegion="polite">{info}</Text>}
           <Field label="6-digit code" keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} value={code} onChangeText={(t) => setCode(t.replace(/\D/g, ""))} error={err ?? undefined} />
+          {needMfa && <Field label="Authenticator app code" keyboardType="number-pad" maxLength={6} value={mfa} onChangeText={(t) => setMfa(t.replace(/\D/g, ""))} />}
           <Field label="Your name (new accounts)" value={name} onChangeText={setName} autoComplete="name" />
           <Button title="Verify and continue" onPress={verify} loading={busy} disabled={code.length !== 6} />
           <Button title="Change number" variant="ghost" onPress={() => setStep("phone")} style={{ marginTop: 8 }} />

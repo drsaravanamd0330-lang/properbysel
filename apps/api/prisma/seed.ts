@@ -76,6 +76,7 @@ async function main() {
       depositPaise: s.deposit ? BigInt(s.deposit) * 100n : null, maintenancePaise: s.maintenance ? BigInt(s.maintenance) * 100n : null,
       sortPricePaise: paise, negotiable: i % 2 === 0,
       brokerageDisclosure: s.advertiserType === "AGENT" ? "Brokerage: one month's rent or 1% of sale value, payable to the agent" : null,
+      reraNumber: s.advertiserType === "BUILDER" && s.transaction === "SALE" ? "DEMO/RERA/0000/2026" : null,
       availableFrom: new Date(now + 7 * 86400_000), showPhone: i % 3 === 0, contactConsent: true, investmentSuitable: !!s.investment, wizardStep: 8,
       submittedAt: publishedAt, publishedAt, expiresAt: new Date(publishedAt.getTime() + LISTING_TTL_DAYS * 86400_000),
       featuredUntil: s.featured ? new Date(now + 30 * 86400_000) : null,

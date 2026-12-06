@@ -63,6 +63,8 @@ export default function Property() {
           <Text>Posted by: {advertiserLabel(l.advertiserType)}</Text>
           {l.depositPaise ? <Text>Deposit: {formatINR(l.depositPaise)}</Text> : null}
           {l.maintenancePaise ? <Text>Maintenance: {formatINR(l.maintenancePaise)}/month</Text> : null}
+          {l.reraNumber && <Text>RERA project no.: {l.reraNumber} (as stated by the advertiser)</Text>}
+          {l.agentReraNumber && <Text>Agent RERA no.: {l.agentReraNumber}</Text>}
           <Text>Brokerage: {l.brokerageDisclosure ?? (l.advertiserType === "OWNER" ? "None stated (owner)" : "Ask the advertiser")}</Text>
         </View>
         <View style={s.section}><Text style={s.h2}>About</Text><Text>{l.description}</Text></View>

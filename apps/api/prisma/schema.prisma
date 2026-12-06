@@ -116,7 +116,9 @@ model User {
   name            String?
   email           String?   @unique
   isDemo          Boolean   @default(false)
-  mfaSecret       String?
+  mfaSecret       String? // AES-GCM encrypted TOTP secret
+  mfaEnabledAt    DateTime?
+  locale          String    @default("en")
   deletedAt       DateTime?
   blockedAt       DateTime?
   createdAt       DateTime  @default(now())
@@ -141,6 +143,11 @@ model User {
   pushTokens      PushToken[]
   orders          Order[]
   entitlements    Entitlement[]
+  notificationPrefs NotificationPreference[]
+  deliveries      NotificationDelivery[]
+  tickets         SupportTicket[]    @relation("TicketRequester")
+  assignedTickets SupportTicket[]    @relation("TicketAssignee")
+  ticketMessages  TicketMessage[]
 }
 
 model UserRole {
@@ -173,6 +180,7 @@ model Session {
   userAgent        String?
   expiresAt        DateTime
   revokedAt        DateTime?
+  mfaVerified      Boolean   @default(false)
   createdAt        DateTime  @default(now())
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -258,6 +266,8 @@ model Listing {
   sortPricePaise      BigInt? // price, rent or lease, depending on transaction
   negotiable          Boolean           @default(false)
   brokerageDisclosure String?
+  reraNumber          String? // project registration number as stated by the advertiser; not verified by ProperBySel
+  agentReraNumber     String? // agent registration number as stated by the advertiser
   availableFrom       DateTime?
   showPhone           Boolean           @default(false)
   contactConsent      Boolean           @default(false)
@@ -616,4 +626,124 @@ model FeatureFlag {
 model InvoiceCounter {
   fy   String @id // e.g. "2026-27"
   last Int    @default(0)
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  WHATSAPP
+  PUSH
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT // accepted by a real provider
+  SIMULATED // development adapter only: nothing left the server
+  FAILED
+  NOT_CONFIGURED // provider credentials missing; nothing was sent
+  SKIPPED // no address, token or template approval
+}
+
+/// Opt-in per channel. In-app notifications are always on. Absent row = channel off (except PUSH, which follows OS permission).
+model NotificationPreference {
+  userId    String
+  channel   NotificationChannel
+  enabled   Boolean
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, channel])
+}
+
+/// Editable message templates. providerTemplateId holds the DLT (SMS) or WhatsApp-approved template id.
+model NotificationTemplate {
+  id                 String              @id @default(cuid())
+  type               String
+  channel            NotificationChannel
+  subject            String?
+  body               String
+  providerTemplateId String?
+  isActive           Boolean             @default(true)
+  updatedAt          DateTime            @updatedAt
+  updatedBy          String?
+
+  @@unique([type, channel])
+}
+
+model NotificationDelivery {
+  id             String              @id @default(cuid())
+  notificationId String?
+  userId         String
+  channel        NotificationChannel
+  type           String
+  title          String
+  body           String
+  link           String?
+  status         DeliveryStatus      @default(PENDING)
+  attempts       Int                 @default(0)
+  lastError      String?
+  providerRef    String?
+  nextAttemptAt  DateTime            @default(now())
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
+}
+
+enum TicketCategory {
+  GENERAL
+  ACCOUNT
+  LISTING
+  PAYMENT
+  SAFETY
+  GRIEVANCE
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_USER
+  RESOLVED
+  CLOSED
+}
+
+/// Support tickets and grievances. Grievances get acknowledgement and resolution deadlines (see docs/LEGAL_MATRIX.md).
+model SupportTicket {
+  id             String         @id @default(cuid())
+  number         Int            @unique @default(autoincrement())
+  requesterId    String
+  assigneeId     String?
+  category       TicketCategory
+  subject        String
+  status         TicketStatus   @default(OPEN)
+  priority       Int            @default(2) // 1 high, 2 normal, 3 low
+  listingId      String?
+  orderId        String?
+  acknowledgedAt DateTime?
+  ackDueAt       DateTime?
+  resolveDueAt   DateTime?
+  resolvedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  requester      User           @relation("TicketRequester", fields: [requesterId], references: [id])
+  assignee       User?          @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  messages       TicketMessage[]
+
+  @@index([status, category, createdAt])
+  @@index([requesterId, createdAt])
+}
+
+model TicketMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  authorId  String
+  body      String
+  internal  Boolean       @default(false) // staff-only note
+  createdAt DateTime      @default(now())
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id])
+
+  @@index([ticketId, createdAt])
 }

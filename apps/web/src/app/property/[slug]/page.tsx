@@ -114,6 +114,8 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
               {l.leasePaise ? <tr><td>Lease amount</td><td>{formatINR(l.leasePaise)}</td></tr> : null}
               {l.depositPaise ? <tr><td>Security deposit</td><td>{formatINR(l.depositPaise)}</td></tr> : null}
               {l.maintenancePaise ? <tr><td>Maintenance (monthly)</td><td>{formatINR(l.maintenancePaise)}</td></tr> : null}
+              {l.reraNumber && <tr><td>RERA project no.</td><td>{l.reraNumber} <span className="small muted">(as stated by the advertiser; check it on the state RERA website)</span></td></tr>}
+              {l.agentReraNumber && <tr><td>Agent RERA no.</td><td>{l.agentReraNumber} <span className="small muted">(as stated by the agent)</span></td></tr>}
               <tr><td>Brokerage</td><td>{l.brokerageDisclosure ?? (l.advertiserType === "OWNER" ? "None stated (posted by owner)" : "Ask the advertiser")}</td></tr>
             </tbody></table>
           </section>

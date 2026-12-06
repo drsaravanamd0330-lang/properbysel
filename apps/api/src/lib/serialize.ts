@@ -48,6 +48,7 @@ export function publicListing(l: FullListing, now = new Date()) {
     maintenancePaise: num(l.maintenancePaise),
     negotiable: l.negotiable,
     brokerageDisclosure: l.brokerageDisclosure,
+    reraNumber: l.reraNumber, agentReraNumber: l.agentReraNumber,
     availableFrom: l.availableFrom,
     investmentSuitable: l.investmentSuitable,
     canShowPhone: l.showPhone,

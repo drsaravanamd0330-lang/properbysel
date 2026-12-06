@@ -33,3 +33,15 @@ describe("slugs and privacy", () => {
   });
   it("approximates coordinates", () => expect(approximateCoord(13.006789)).toBe(13.01));
 });
+
+import { emiBreakdown } from "../src/money";
+import { describe as dE, it as iE, expect as eE } from "vitest";
+dE("emiBreakdown", () => {
+  iE("matches the standard formula (₹10 lakh, 10%, 10 years ≈ ₹13,215)", () => {
+    eE(Math.round(emiBreakdown(1_000_000, 10, 10).emi)).toBe(13215);
+  });
+  iE("handles zero interest and bad input", () => {
+    eE(emiBreakdown(120_000, 0, 1).emi).toBe(10_000);
+    eE(emiBreakdown(-1, 10, 10).emi).toBe(0);
+  });
+});

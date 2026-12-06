@@ -35,7 +35,7 @@ export default function ListingEditor() {
       setD({ advertiserType: x.advertiserType ?? undefined, transaction: x.transaction ?? undefined, category: x.category ?? undefined, title: x.title ?? "", description: x.description ?? "",
         cityId: x.cityId ?? undefined, localityId: x.localityId ?? undefined, address: x.address ?? "", landmark: x.landmark ?? "", attributes: (x.attributes ?? {}) as Record<string, unknown>,
         pricePaise: x.pricePaise ?? undefined, rentPaise: x.rentPaise ?? undefined, leasePaise: x.leasePaise ?? undefined, depositPaise: x.depositPaise ?? undefined,
-        brokerageDisclosure: x.brokerageDisclosure ?? "", showPhone: x.showPhone, contactConsent: x.contactConsent, negotiable: x.negotiable });
+        brokerageDisclosure: x.brokerageDisclosure ?? "", reraNumber: x.reraNumber ?? "", agentReraNumber: x.agentReraNumber ?? "", showPhone: x.showPhone, contactConsent: x.contactConsent, negotiable: x.negotiable });
     }).catch((e) => setLoadErr(e instanceof ApiError ? e.message : "Could not load listing"));
   }, [id]);
   const citySlug = cities.find((c) => c.id === d.cityId)?.slug;
@@ -92,6 +92,8 @@ export default function ListingEditor() {
           <Text style={s.label}>I am the</Text><View style={[s.row, { marginBottom: 12 }]}>{ADVERTISER_TYPES.map((a) => <Chip key={a} label={ADVERTISER_LABEL[a]} selected={d.advertiserType === a} onPress={() => update({ advertiserType: a })} />)}</View>
           <Text style={s.label}>I want to</Text><View style={[s.row, { marginBottom: 12 }]}>{TRANSACTION_TYPES.map((t) => <Chip key={t} label={t === "SALE" ? "Sell" : t === "RENT" ? "Rent out" : "Lease out"} selected={d.transaction === t} onPress={() => update({ transaction: t })} />)}</View>
           {d.advertiserType === "AGENT" && <Field label="Brokerage terms" value={d.brokerageDisclosure ?? ""} onChangeText={(t) => update({ brokerageDisclosure: t })} error={issues.brokerageDisclosure} />}
+          {d.advertiserType === "BUILDER" && <Field label={d.transaction === "SALE" ? "Project RERA number (required for homes and plots for sale)" : "Project RERA number (if registered)"} value={d.reraNumber ?? ""} onChangeText={(t) => update({ reraNumber: t })} hint="Shown exactly as entered. ProperBySel does not check it with RERA." error={issues.reraNumber} />}
+          {d.advertiserType === "AGENT" && <Field label="Your RERA agent number (recommended)" value={d.agentReraNumber ?? ""} onChangeText={(t) => update({ agentReraNumber: t })} />}
         </>}
         {step === 2 && <View style={s.row}>{PROPERTY_CATEGORIES.map((c) => <Chip key={c} label={CATEGORY_LABEL[c]} selected={d.category === c} onPress={() => update({ category: c, attributes: d.category && CATEGORY_GROUP[d.category as PropertyCategory] === CATEGORY_GROUP[c] ? d.attributes : {} })} />)}</View>}
         {step === 3 && <>

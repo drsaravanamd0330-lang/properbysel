@@ -23,3 +23,11 @@ export function formatINRShort(paise: bigint | number | string): string {
   if (r >= 1_00_000) return `₹${trim(r / 1_00_000)} L`;
   return inr.format(r);
 }
+
+/** Reducing-balance loan EMI: P·r·(1+r)^n / ((1+r)^n − 1), r = monthly rate. Amounts in rupees; an estimate only. */
+export function emiBreakdown(principal: number, annualRatePct: number, years: number): { emi: number; total: number; interest: number } {
+  const n = Math.round(years * 12), r = annualRatePct / 12 / 100;
+  if (!(principal > 0) || !(n > 0) || annualRatePct < 0) return { emi: 0, total: 0, interest: 0 };
+  const emi = r === 0 ? principal / n : (principal * r * (1 + r) ** n) / ((1 + r) ** n - 1);
+  return { emi, total: emi * n, interest: emi * n - principal };
+}
