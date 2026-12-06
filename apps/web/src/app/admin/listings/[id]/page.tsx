@@ -7,6 +7,7 @@ import { formatINR } from "@pbs/domain";
 import { api } from "@/lib/client-api";
 import { useApi, Loading, ErrorBox } from "@/components/useApi";
 import { headlinePrice, statusLabel, categoryLabel, advertiserLabel, areaLabel, fmtDate, fmtDateTime } from "@/lib/format";
+import { VerificationPanel } from "@/components/admin/VerificationPanel";
 
 export default function Review({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -42,6 +43,7 @@ export default function Review({ params }: { params: Promise<{ id: string }> }) 
         <section className="card card-pad"><h2 style={{ fontSize: "1.05rem" }}>Pricing</h2><p className="small">
           {l.pricePaise ? `Sale ${formatINR(l.pricePaise)} · ` : ""}{l.rentPaise ? `Rent ${formatINR(l.rentPaise)} · ` : ""}{l.leasePaise ? `Lease ${formatINR(l.leasePaise)} · ` : ""}{l.depositPaise ? `Deposit ${formatINR(l.depositPaise)} · ` : ""}Brokerage: {l.brokerageDisclosure ?? "none stated"}</p></section>
         <section className="card card-pad"><h2 style={{ fontSize: "1.05rem" }}>Attributes</h2><pre className="small" style={{ whiteSpace: "pre-wrap" }}>{JSON.stringify(l.attributes, null, 2)}</pre></section>
+        <VerificationPanel listingId={l.id} ownerId={l.owner.id} records={l.verificationRecords} onChange={reload} />
         <section className="card card-pad"><h2 style={{ fontSize: "1.05rem" }}>Private documents</h2>
           {l.documents.length === 0 ? <p className="small muted">None uploaded.</p> : <ul>{l.documents.map((d) => <li key={d.id}><button className="btn btn-ghost btn-sm" onClick={() => openDoc(d.id)}>{d.label}</button> <span className="small muted">{Math.round(d.bytes / 1024)} KB · opens a 5-minute link · access is logged</span></li>)}</ul>}</section>
         {l.reports.length > 0 && <section className="card card-pad"><h2 style={{ fontSize: "1.05rem" }}>Reports</h2><ul>{l.reports.map((r) => <li key={r.id} className="small">{r.reason}: {r.details} ({r.status}, {fmtDate(r.createdAt)})</li>)}</ul></section>}

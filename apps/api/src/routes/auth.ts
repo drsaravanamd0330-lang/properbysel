@@ -96,6 +96,13 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     };
   });
 
+  app.put("/v1/me/locale", async (req) => {
+    const u = requireUser(req);
+    const { locale } = profileSchema.pick({ locale: true }).required().parse(req.body);
+    await db.user.update({ where: { id: u.id }, data: { locale } });
+    return { locale };
+  });
+
   // ---------- Two-step verification (authenticator app); required for staff outside development ----------
   app.post("/v1/me/mfa/setup", async (req) => {
     const u = requireUser(req);

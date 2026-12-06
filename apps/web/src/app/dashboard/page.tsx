@@ -19,10 +19,11 @@ function actionsFor(l: OwnerListing): [Action, string][] {
 
 export default function MyListings() {
   const { data, error, loading, reload } = useApi(() => api.me.listings());
+  const allowance = useApi(() => api.me.allowance());
   const [msg, setMsg] = useState<string | null>(null);
   async function act(l: OwnerListing, a: Action) {
     setMsg(null);
-    try { await api.listings.action(l.id, a); setMsg(`“${l.title}” updated.`); reload(); }
+    try { await api.listings.action(l.id, a); setMsg(`“${l.title}” updated.`); reload(); allowance.reload(); }
     catch (e) { setMsg(e instanceof ApiError ? e.message : "Could not update"); }
   }
   async function removeDraft(l: OwnerListing) {
@@ -32,6 +33,7 @@ export default function MyListings() {
   return (
     <div className="stack">
       <div className="row"><h1 style={{ margin: 0 }}>My listings</h1><div className="spacer" /><Link href="/post-property" className="btn btn-primary btn-sm">New listing</Link></div>
+      {allowance.data && <p className="small muted" data-testid="allowance">Active listings: {allowance.data.used} of {allowance.data.limit} ({allowance.data.source === "subscription" ? "Agent Pro" : "free allowance"}).{allowance.data.remaining === 0 && <> You have reached your limit. Close one or <Link href="/pricing">upgrade to Agent Pro</Link>.</>}</p>}
       {msg && <div className="alert alert-info" role="status">{msg}</div>}
       {loading && <Loading />}
       {error && <ErrorBox error={error} retry={reload} />}

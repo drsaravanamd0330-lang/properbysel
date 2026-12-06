@@ -39,6 +39,7 @@ export async function moderationRoutes(app: FastifyInstance, ctx: AppContext) {
       ...ownerListing(l),
       owner: { id: l.owner.id, name: l.owner.name, phone: l.owner.phone, memberSince: l.owner.createdAt, listingCount: ownerListingCount },
       documents: l.documents,
+      verificationRecords: l.verifications.map((v) => ({ id: v.id, kind: v.kind, note: v.note, createdAt: v.createdAt })),
       checks: validateForSubmit(fromRow(l)),
       reviews, reports,
     };

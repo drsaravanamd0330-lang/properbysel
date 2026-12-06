@@ -12,6 +12,8 @@ export function LoginForm() {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [needMfa, setNeedMfa] = useState(false);
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -34,8 +36,9 @@ export function LoginForm() {
   async function verify(e: React.FormEvent) {
     e.preventDefault(); setErr(null); setBusy(true);
     try {
-      const r = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone, code, name: name.trim() || undefined }) });
+      const r = await fetch("/api/auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone, code, name: name.trim() || undefined, mfaCode: needMfa ? mfaCode : undefined }) });
       const b = await r.json();
+      if (!r.ok && b.error?.code === "MFA_REQUIRED") { setNeedMfa(true); setErr(null); setInfo("This account uses two-step verification. Enter the code from your authenticator app."); return; }
       if (!r.ok) { setErr(b.error?.message ?? "Could not verify the code"); return; }
       router.push(b.isNew && !name ? `/dashboard/profile?next=${encodeURIComponent(safeNext)}` : safeNext); router.refresh();
     } catch { setErr("You appear to be offline. Try again."); } finally { setBusy(false); }
@@ -59,9 +62,11 @@ export function LoginForm() {
           {info && <div className="alert alert-info small" role="status">{info}</div>}
           <div className="field"><label htmlFor="code">6-digit code</label>
             <input id="code" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-invalid={!!err} autoFocus /></div>
+          {needMfa && <div className="field"><label htmlFor="mfa">Authenticator app code</label>
+            <input id="mfa" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))} autoFocus /></div>}
           <div className="field"><label htmlFor="name">Your name <span className="muted">(new accounts)</span></label><input id="name" className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></div>
           {err && <p className="field-error" role="alert">{err}</p>}
-          <button className="btn btn-primary" style={{ width: "100%" }} disabled={busy || code.length !== 6}>{busy ? "Checking…" : "Verify and continue"}</button>
+          <button className="btn btn-primary" style={{ width: "100%" }} disabled={busy || code.length !== 6 || (needMfa && mfaCode.length !== 6)}>{busy ? "Checking…" : "Verify and continue"}</button>
           <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => { setStep("phone"); setCode(""); setErr(null); }}>Change number</button>
         </form>
       )}

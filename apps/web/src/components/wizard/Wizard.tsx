@@ -35,7 +35,7 @@ export function Wizard({ id }: { id: string }) {
         title: l.title ?? "", description: l.description ?? "", cityId: l.cityId ?? undefined, localityId: l.localityId ?? undefined,
         address: l.address ?? "", postcode: l.postcode ?? "", landmark: l.landmark ?? "", attributes: (l.attributes ?? {}) as Record<string, unknown>,
         amenities: l.amenities as Draft["amenities"], pricePaise: l.pricePaise ?? undefined, rentPaise: l.rentPaise ?? undefined, leasePaise: l.leasePaise ?? undefined,
-        depositPaise: l.depositPaise ?? undefined, maintenancePaise: l.maintenancePaise ?? undefined, negotiable: l.negotiable, brokerageDisclosure: l.brokerageDisclosure ?? "",
+        depositPaise: l.depositPaise ?? undefined, maintenancePaise: l.maintenancePaise ?? undefined, negotiable: l.negotiable, brokerageDisclosure: l.brokerageDisclosure ?? "", reraNumber: l.reraNumber ?? "", agentReraNumber: l.agentReraNumber ?? "",
         availableFrom: l.availableFrom ? new Date(l.availableFrom) : undefined, showPhone: l.showPhone, contactConsent: l.contactConsent, investmentSuitable: l.investmentSuitable,
       });
     }).catch((e) => setLoadErr(e instanceof ApiError && e.status === 401 ? "login" : e instanceof ApiError ? e.message : "Could not load this listing"));
@@ -121,6 +121,9 @@ export function Wizard({ id }: { id: string }) {
           <fieldset className="field" style={{ border: 0, padding: 0 }}><legend><b>I want to</b></legend>
             <div className="choice-grid">{TRANSACTION_TYPES.map((t) => <button type="button" key={t} className="choice" aria-pressed={draft.transaction === t} onClick={() => update({ transaction: t })}>{t === "SALE" ? "Sell" : t === "RENT" ? "Rent out" : "Lease out"}</button>)}</div>{err("transaction")}</fieldset>
           {draft.advertiserType === "AGENT" && <div className="field"><label htmlFor="brok">Brokerage terms (required for agents)</label><input id="brok" className="input" value={draft.brokerageDisclosure ?? ""} onChange={(e) => update({ brokerageDisclosure: e.target.value })} placeholder="e.g. One month's rent" />{err("brokerageDisclosure")}</div>}
+          {draft.advertiserType === "AGENT" && <div className="field"><label htmlFor="arera">Your RERA agent registration number <span className="muted">(recommended)</span></label><input id="arera" className="input" value={draft.agentReraNumber ?? ""} onChange={(e) => update({ agentReraNumber: e.target.value })} placeholder="As issued by the state RERA authority" />{err("agentReraNumber")}</div>}
+          {draft.advertiserType === "BUILDER" && <div className="field"><label htmlFor="rera">Project RERA registration number {draft.transaction === "SALE" ? <span className="muted">(required for homes and plots for sale)</span> : <span className="muted">(if registered)</span>}</label><input id="rera" className="input" value={draft.reraNumber ?? ""} onChange={(e) => update({ reraNumber: e.target.value })} placeholder="e.g. TN/01/Building/0001/2024" />{err("reraNumber")}
+            <p className="small muted">Shown on the listing exactly as you enter it. ProperBySel does not check it with the RERA authority.</p></div>}
         </>}
 
         {step === 2 && <fieldset className="field" style={{ border: 0, padding: 0 }}><legend className="muted small">Choose the closest match</legend>

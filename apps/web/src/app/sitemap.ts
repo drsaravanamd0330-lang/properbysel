@@ -5,7 +5,7 @@ import { publicApi } from "@/lib/server-api";
 export const revalidate = 3600;
 /** Only published, non-demo listings and a few top-level pages. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base: MetadataRoute.Sitemap = ["", "/search?city=chennai&transaction=RENT", "/search?city=chennai&transaction=SALE", "/post-property", "/about", "/help", "/safety", "/pricing"].map((p) => ({ url: `${SITE_URL}${p}` }));
+  const base: MetadataRoute.Sitemap = ["", "/search?city=chennai&transaction=RENT", "/search?city=chennai&transaction=SALE", "/post-property", "/about", "/help", "/safety", "/pricing", "/tools"].map((p) => ({ url: `${SITE_URL}${p}` }));
   try {
     const items = [];
     for (let page = 1; page <= 20; page++) {

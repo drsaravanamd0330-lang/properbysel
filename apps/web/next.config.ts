@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const API = process.env.API_INTERNAL_URL ?? process.env.PUBLIC_API_URL ?? "http://localhost:4000";
 
 const config: NextConfig = {
-  transpilePackages: ["@pbs/api-client", "@pbs/domain", "@pbs/validation"],
+  transpilePackages: ["@pbs/api-client", "@pbs/domain", "@pbs/validation", "@pbs/i18n"],
   poweredByHeader: false,
   async rewrites() {
     // Public listing photos are served by the API, which checks visibility.
