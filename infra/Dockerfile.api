@@ -1,6 +1,6 @@
 # ProperBySel API image. Build from the repository root:
 #   docker build -f infra/Dockerfile.api -t properbysel-api .
-# Written but NOT yet built or run: no Docker daemon was available while developing.
+# Built and run on 2026-12-06 (demo smoke test). See docs/DEMO_DEPLOY.md for the free-tier demo.
 FROM node:22-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
@@ -19,6 +19,8 @@ COPY packages packages
 COPY apps/api apps/api
 RUN pnpm --filter @pbs/api exec prisma generate
 ENV NODE_ENV=production APP_ENV=production API_PORT=4000
+# Local storage (staging/demo only) must be writable by the unprivileged user. Production uses S3.
+RUN mkdir -p /app/apps/api/storage && chown node:node /app/apps/api/storage
 USER node
 EXPOSE 4000
 WORKDIR /app/apps/api

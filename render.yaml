@@ -1,0 +1,65 @@
+# ProperBySel public DEMO on Render's free tier (Blueprint).
+# Demo data only: APP_ENV=staging, simulated OTP/notifications, sandbox payments, search engines blocked.
+# Not for real users. See docs/DEMO_DEPLOY.md.
+#
+# If Render gives either service a different URL than the one below (name already taken),
+# update API_INTERNAL_URL / PUBLIC_API_URL on the web service and WEB_ORIGIN / PUBLIC_API_URL on the API,
+# then redeploy both.
+
+databases:
+  - name: properbysel-demo-db
+    plan: free
+    region: singapore
+    databaseName: properbysel
+    user: pbs
+
+services:
+  - type: web
+    name: properbysel-demo-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infra/Dockerfile.api
+    dockerContext: .
+    # Free instances have no pre-deploy step or persistent disk: migrate, (re)seed demo data and restore demo photos on every start.
+    dockerCommand: sh -c "node_modules/.bin/prisma migrate deploy && node --import tsx prisma/seed.ts && node --import tsx src/server.ts"
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: staging
+      - key: PORT
+        value: "4000"
+      - key: API_PORT
+        value: "4000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: properbysel-demo-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: WEB_ORIGIN
+        value: https://properbysel-demo-web.onrender.com
+      - key: PUBLIC_API_URL
+        value: https://properbysel-demo-api.onrender.com
+      - key: STAFF_MFA_REQUIRED
+        value: "true"
+
+  - type: web
+    name: properbysel-demo-web
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infra/Dockerfile.web
+    dockerContext: .
+    envVars:
+      - key: APP_ENV
+        value: staging
+      - key: PORT
+        value: "3000"
+      # Used at build time (Next.js rewrites) and at runtime.
+      - key: API_INTERNAL_URL
+        value: https://properbysel-demo-api.onrender.com
+      - key: PUBLIC_API_URL
+        value: https://properbysel-demo-api.onrender.com
+      - key: SITE_URL
+        value: https://properbysel-demo-web.onrender.com

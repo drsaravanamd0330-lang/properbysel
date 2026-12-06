@@ -67,7 +67,8 @@ Updated 2026-12-06. Key: **Tested** = covered by an automated test that passed Â
 | MSG91 OTP adapter | Tested against a fake HTTP client | Needs an MSG91 account and a DLT-approved template. Twilio is not implemented. |
 | Account deletion (web, mobile, API) | Tested (API) | Required by both app stores. |
 | Backup, restore and restore drill scripts | Tested locally | Acceptance #15. |
-| Dockerfiles and production compose example | Written, **not built** | No Docker daemon was available. |
+| Dockerfiles and production compose example | Images built and run (6 Dec 2026) | Both images built; API ran migrations, seed and server; site served search, property pages and photos. The API image's apt step (openssl) could not be fetched in the build sandbox, so verify it on the first real build. Compose file not run. |
+| Public demo Blueprint (Render free tier) | Written, not deployed | `render.yaml` + `docs/DEMO_DEPLOY.md`. Needs the owner's Render account. |
 | Deployment guide, runbooks, threat model, legal matrix | Written | docs/DEPLOYMENT.md, RUNBOOKS.md, THREAT_MODEL.md, LEGAL_MATRIX.md. The legal matrix needs a lawyer's review. |
 
 ## Phase 4d: documentation and business package

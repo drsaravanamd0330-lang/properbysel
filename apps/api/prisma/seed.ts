@@ -49,7 +49,17 @@ async function main() {
   const moderator = byName["Demo Moderator"]!;
 
   const existing = await db.listing.count({ where: { isDemo: true } });
-  if (existing > 0) { console.log(`Demo listings already present (${existing}); skipping listings.`); return; }
+  if (existing > 0) {
+    // Hosts without a persistent disk (e.g. a free demo instance) lose files on restart; recreate any missing demo photos.
+    const media = await db.media.findMany({ where: { listing: { isDemo: true }, storageKey: { contains: "/demo-" } }, select: { storageKey: true, position: true, listing: { select: { title: true } } } });
+    let restored = 0;
+    for (const m of media) {
+      const present = await storage.get(m.storageKey).then(() => true, () => false);
+      if (!present) { await storage.put(m.storageKey, await demoPhoto(m.listing.title ?? "Demo listing", m.position)); restored++; }
+    }
+    console.log(`Demo listings already present (${existing}); skipping listings. Restored ${restored} missing demo photos.`);
+    return;
+  }
 
   const now = Date.now();
   for (const [i, s] of LISTINGS.entries()) {
