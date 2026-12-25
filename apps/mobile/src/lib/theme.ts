@@ -1,7 +1,7 @@
 export const C = {
-  navy900: "#0B2545", navy700: "#13315C", navy100: "#E3EAF4",
-  emerald600: "#0E7C66", emerald700: "#0A6B57", emerald500: "#1FB58F", emerald100: "#DDF4EC",
-  sand50: "#FBF8F2", sand100: "#F4EFE4", sand200: "#E8E0CF", sand400: "#B9AE97",
-  ink: "#1A2230", muted: "#4B5565", danger: "#B42318", dangerBg: "#FDECEA", warn: "#8A5A00", warnBg: "#FFF4D6", white: "#FFFFFF",
+  navy900: "#0B2039", navy700: "#16355A", navy100: "#E2E9F2",
+  emerald600: "#00715F", emerald700: "#005A4C", emerald500: "#009B81", emerald100: "#D9F2ED",
+  sand50: "#F5F7FA", sand100: "#EDF1F6", sand200: "#DCE3EB", sand400: "#8391A5",
+  ink: "#172033", muted: "#54637A", danger: "#B42318", dangerBg: "#FDECEA", warn: "#7A5000", warnBg: "#FDF3DC", white: "#FFFFFF",
 };
 export const BRAND = { name: "ProperBySel", tagline: "RENT | BUY | SELL", secondary: "LAND • HOMES • PROPERTIES", ownership: "A Product of AAROVIN SOFTWARE SOLUTIONS" };

@@ -58,8 +58,9 @@ export interface ConversationView {
 }
 export interface Me {
   id: string; name: string | null; phone: string; email: string | null; roles: string[]; locale?: string; lockedStaffRoles?: string[];
-  mfa?: { enabled: boolean; thisSession: boolean; requiredForStaff: boolean };
+  mfa?: { enabled: boolean; thisSession: boolean; requiredForStaff: boolean; recoveryCodesLeft?: number };
 }
+export interface DeviceSession { id: string; userAgent: string | null; createdAt: string; lastUsedAt: string; current: boolean }
 export type Channel = "EMAIL" | "SMS" | "WHATSAPP" | "PUSH";
 export interface NotificationPrefs { channels: Record<Channel, boolean>; readiness: Record<Channel, string>; providers: Record<Channel, string>; note: string }
 export type TicketCategory = "GENERAL" | "ACCOUNT" | "LISTING" | "PAYMENT" | "SAFETY" | "GRIEVANCE";
@@ -131,7 +132,12 @@ export function createClient(opts: ClientOptions) {
       get: () => req<Me>("GET", "/v1/me"),
       update: (b: { name: string; email?: string; locale?: string }) => req<Me>("PATCH", "/v1/me", b),
       mfaSetup: () => req<{ secret: string; otpauthUri: string }>("POST", "/v1/me/mfa/setup"),
-      mfaEnable: (code: string) => req<{ enabled: true; reLoginRequired: boolean }>("POST", "/v1/me/mfa/enable", { code }),
+      mfaEnable: (code: string) => req<{ enabled: true; reLoginRequired: boolean; recoveryCodes: string[] }>("POST", "/v1/me/mfa/enable", { code }),
+      renewRecoveryCodes: (code: string) => req<{ recoveryCodes: string[] }>("POST", "/v1/me/mfa/recovery-codes", { code }),
+      sessions: () => req<{ items: DeviceSession[] }>("GET", "/v1/me/sessions"),
+      revokeSession: (id: string) => req<{ ok: true }>("DELETE", `/v1/me/sessions/${id}`),
+      revokeOtherSessions: () => req<{ revoked: number }>("POST", "/v1/me/sessions/revoke-others"),
+      exportData: () => req<Record<string, unknown>>("GET", "/v1/me/export"),
       mfaDisable: (code: string) => req<{ enabled: false }>("POST", "/v1/me/mfa/disable", { code }),
       notificationPrefs: () => req<NotificationPrefs>("GET", "/v1/me/notification-preferences"),
       setNotificationPrefs: (channels: Partial<Record<Channel, boolean>>) => req<{ ok: true }>("PUT", "/v1/me/notification-preferences", { channels }),

@@ -62,11 +62,11 @@ export function LoginForm() {
           {info && <div className="alert alert-info small" role="status">{info}</div>}
           <div className="field"><label htmlFor="code">6-digit code</label>
             <input id="code" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-invalid={!!err} autoFocus /></div>
-          {needMfa && <div className="field"><label htmlFor="mfa">Authenticator app code</label>
-            <input id="mfa" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))} autoFocus /></div>}
+          {needMfa && <div className="field"><label htmlFor="mfa">Authenticator or recovery code</label>
+            <input id="mfa" className="input" autoComplete="one-time-code" maxLength={11} value={mfaCode} onChange={(e) => setMfaCode(e.target.value.trim())} aria-describedby="mfa-hint" autoFocus /><p id="mfa-hint" className="hint">Lost your phone? Enter one of your recovery codes instead.</p></div>}
           <div className="field"><label htmlFor="name">Your name <span className="muted">(new accounts)</span></label><input id="name" className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></div>
           {err && <p className="field-error" role="alert">{err}</p>}
-          <button className="btn btn-primary" style={{ width: "100%" }} disabled={busy || code.length !== 6 || (needMfa && mfaCode.length !== 6)}>{busy ? "Checking…" : "Verify and continue"}</button>
+          <button className="btn btn-primary" style={{ width: "100%" }} disabled={busy || code.length !== 6 || (needMfa && mfaCode.length < 6)}>{busy ? "Checking…" : "Verify and continue"}</button>
           <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => { setStep("phone"); setCode(""); setErr(null); }}>Change number</button>
         </form>
       )}

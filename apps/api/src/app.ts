@@ -6,7 +6,7 @@ import multipart from "@fastify/multipart";
 import { ZodError } from "zod";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { loadConfig, type Config } from "./config";
-import { TokenService, applyMfaPolicy } from "./lib/auth";
+import { TokenService, applyMfaPolicy, authenticate } from "./lib/auth";
 import { createOtpSender, type OtpSender } from "./lib/otp";
 import { createStorage, type Storage } from "./lib/storage";
 import { HttpError } from "./lib/errors";
@@ -23,6 +23,7 @@ import { savedRoutes } from "./routes/saved";
 import { createPaymentProvider, type PaymentProvider } from "./lib/payments";
 import { createChannels, type Channels } from "./lib/channels";
 import { opsRoutes } from "./routes/ops";
+import { privacyRoutes } from "./routes/privacy";
 
 export interface BuildOptions { cfg?: Config; db: PrismaClient; otp?: OtpSender; storage?: Storage; payments?: PaymentProvider; channels?: Channels; logger?: boolean }
 
@@ -50,7 +51,7 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
   app.decorateRequest("authUser", null);
   app.addHook("onRequest", async (req) => {
     const h = req.headers.authorization;
-    req.authUser = applyMfaPolicy(h?.startsWith("Bearer ") ? await ctx.tokens.verify(h.slice(7)) : null, cfg.STAFF_MFA_REQUIRED === "true");
+    req.authUser = applyMfaPolicy(h?.startsWith("Bearer ") ? await authenticate(ctx.db, ctx.tokens, h.slice(7)) : null, cfg.STAFF_MFA_REQUIRED === "true");
   });
 
   app.setErrorHandler((err, req, reply) => {
@@ -77,5 +78,6 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
   await adminRoutes(app, ctx);
   await savedRoutes(app, ctx);
   await opsRoutes(app, ctx);
+  await privacyRoutes(app, ctx);
   return { app, ctx };
 }

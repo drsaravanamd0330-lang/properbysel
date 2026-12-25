@@ -148,6 +148,7 @@ model User {
   tickets         SupportTicket[]    @relation("TicketRequester")
   assignedTickets SupportTicket[]    @relation("TicketAssignee")
   ticketMessages  TicketMessage[]
+  recoveryCodes   MfaRecoveryCode[]
 }
 
 model UserRole {
@@ -182,7 +183,20 @@ model Session {
   revokedAt        DateTime?
   mfaVerified      Boolean   @default(false)
   createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime  @default(now()) // updated when the refresh token rotates
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// One-time codes for signing in when the authenticator app is lost. Only hashes are stored.
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

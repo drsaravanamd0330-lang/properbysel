@@ -16,6 +16,7 @@ const include = { media: true, city: true, locality: true, owner: { select: { id
 export function cleanQuery(raw: Record<string, unknown>) {
   const q = searchQuerySchema.parse(raw);
   const { page: _p, pageSize: _s, sort: _o, bbox: _b, ...rest } = q as Record<string, unknown>;
+  if (!rest.near) delete rest.radiusKm;
   return Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== "")) as Prisma.InputJsonObject;
 }
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   PROPERTY_CATEGORIES, TRANSACTION_TYPES, ADVERTISER_TYPES, FURNISHING, AMENITIES, AREA_UNITS,
-  CATEGORY_GROUP, LEAD_STAGES, type PropertyCategory,
+  CATEGORY_GROUP, LEAD_STAGES, RADIUS_KM, type PropertyCategory,
 } from "@pbs/domain";
 
 // ---------- Auth ----------
@@ -18,7 +18,8 @@ export const otpVerifySchema = z.object({
   phone: phoneSchema,
   code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
   name: z.string().trim().min(2).max(80).optional(),
-  mfaCode: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app").optional(),
+  // Authenticator code, or a one-time recovery code such as ABCDE-FGHJK
+  mfaCode: z.string().trim().regex(/^(\d{6}|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})$/, "Enter the 6-digit code from your authenticator app, or a recovery code").optional(),
 });
 export const mfaCodeSchema = z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your authenticator app") });
 export const refreshSchema = z.object({ refreshToken: z.string().min(20) });
@@ -155,7 +156,9 @@ export const searchQuerySchema = z.object({
   furnishing: z.enum(FURNISHING).optional(),
   advertiserType: z.enum(ADVERTISER_TYPES).optional(),
   amenities: z.union([z.enum(AMENITIES), z.array(z.enum(AMENITIES))]).optional(),
-  bbox: z.string().regex(/^-?[\d.]+,-?[\d.]+,-?[\d.]+,-?[\d.]+$/).optional(), // minLng,minLat,maxLng,maxLat
+  bbox: z.string().regex(/^-?\d{1,3}(\.\d+)?(,-?\d{1,3}(\.\d+)?){3}$/).optional(), // minLng,minLat,maxLng,maxLat
+  near: z.string().regex(/^-?\d{1,2}(\.\d+)?,-?\d{1,3}(\.\d+)?$/).optional(), // lat,lng
+  radiusKm: z.coerce.number().int().refine((n) => (RADIUS_KM as readonly number[]).includes(n), "Choose 2, 5, 10 or 25 km").default(5),
   sort: z.enum(["relevance", "newest", "price_asc", "price_desc"]).default("relevance"),
   page: z.coerce.number().int().min(1).max(500).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),

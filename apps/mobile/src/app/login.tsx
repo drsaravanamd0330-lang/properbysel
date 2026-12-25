@@ -44,7 +44,7 @@ export default function Login() {
         </> : <>
           {info && <Text style={[s.muted, { marginBottom: 12 }]} accessibilityLiveRegion="polite">{info}</Text>}
           <Field label="6-digit code" keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} value={code} onChangeText={(t) => setCode(t.replace(/\D/g, ""))} error={err ?? undefined} />
-          {needMfa && <Field label="Authenticator app code" keyboardType="number-pad" maxLength={6} value={mfa} onChangeText={(t) => setMfa(t.replace(/\D/g, ""))} />}
+          {needMfa && <Field label="Authenticator or recovery code" autoCapitalize="characters" autoCorrect={false} maxLength={11} value={mfa} onChangeText={(t) => setMfa(t.trim())} />}
           <Field label="Your name (new accounts)" value={name} onChangeText={setName} autoComplete="name" />
           <Button title="Verify and continue" onPress={verify} loading={busy} disabled={code.length !== 6} />
           <Button title="Change number" variant="ghost" onPress={() => setStep("phone")} style={{ marginTop: 8 }} />

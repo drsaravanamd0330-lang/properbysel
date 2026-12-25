@@ -99,3 +99,17 @@ Legend: 🌐 public · 👤 signed in · 🛡 moderator · 🎧 support · 🔑 
 | POST / DELETE | /v1/admin/verifications[/:id] | 🛡 | `{ kind: IDENTITY_REVIEWED|PROPERTY_VISITED|DOCUMENTS_REVIEWED, userId? | listingId?, note }` |
 | GET | /v1/admin/exports/:kind | 🔑 | CSV for `listings`, `orders`, `tickets`; no phone numbers or addresses; audited |
 | GET | /health | 🌐 | Liveness and configured providers |
+
+## Account, sessions and privacy (December 2026)
+
+| Method and path | Who | Notes |
+|---|---|---|
+| `GET /v1/me/sessions` | Signed in | Open sessions with `current` marked |
+| `DELETE /v1/me/sessions/:id` | Signed in, own session | Works at once |
+| `POST /v1/me/sessions/revoke-others` | Signed in | Returns `{ revoked }` |
+| `POST /v1/me/mfa/recovery-codes` | Signed in, needs an authenticator `code` | Replaces all codes; shown once |
+| `GET /v1/me/export` | Signed in, 5 per hour | JSON copy of the person's own data |
+
+`POST /v1/me/mfa/enable` also returns `recoveryCodes`. `mfaCode` at sign-in accepts an authenticator code or a recovery code. Access tokens carry a session id and are refused once that session is closed or the account is blocked.
+
+`GET /v1/search` accepts `near=lat,lng` with `radiusKm` of 2, 5, 10 or 25 (default 5). `near` and `bbox` are matched against rounded locations (0.01 degree), never the exact one.

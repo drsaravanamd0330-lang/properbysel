@@ -3,6 +3,24 @@ import { API_URL } from "@/lib/config";
 import { csrfReject } from "@/lib/csrf";
 import { setAuthCookies, clearAuthCookies } from "@/lib/cookies";
 
+type Tokens = { accessToken: string; refreshToken: string; roles: string[] };
+/**
+ * A page often sends several requests at once. When the access token has expired they all hold the same single-use
+ * refresh token, so they must share one refresh: a second one would fail and sign the person out.
+ */
+const refreshes = new Map<string, Promise<Tokens | null>>();
+function refreshOnce(rt: string): Promise<Tokens | null> {
+  let p = refreshes.get(rt);
+  if (!p) {
+    p = fetch(`${API_URL}/v1/auth/refresh`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: rt }) })
+      .then((r) => (r.ok ? (r.json() as Promise<Tokens>) : null));
+    refreshes.set(rt, p);
+    setTimeout(() => refreshes.delete(rt), 15_000);
+    p.catch(() => refreshes.delete(rt));
+  }
+  return p;
+}
+
 /** Backend-for-frontend proxy: attaches the access token from an httpOnly cookie and refreshes it when needed. */
 async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const blocked = csrfReject(req);
@@ -21,11 +39,11 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
 
   let token = req.cookies.get("pbs_at")?.value;
   const rt = req.cookies.get("pbs_rt")?.value;
-  let refreshed: { accessToken: string; refreshToken: string; roles: string[] } | null = null;
+  let refreshed: Tokens | null = null;
   let r = await fwd(token);
   if (r.status === 401 && rt) {
-    const rr = await fetch(`${API_URL}/v1/auth/refresh`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: rt }) });
-    if (rr.ok) { refreshed = await rr.json(); token = refreshed!.accessToken; r = await fwd(token); }
+    refreshed = await refreshOnce(rt);
+    if (refreshed) { token = refreshed.accessToken; r = await fwd(token); }
   }
   const res = new NextResponse(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") ?? "application/json", "cache-control": "no-store", ...(r.headers.get("content-disposition") ? { "content-disposition": r.headers.get("content-disposition")! } : {}) } });
   if (refreshed) setAuthCookies(res, refreshed);

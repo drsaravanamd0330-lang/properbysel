@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CATEGORY_LABEL, PROPERTY_CATEGORIES, AMENITIES, ADVERTISER_LABEL, ADVERTISER_TYPES } from "@pbs/domain";
+import { CATEGORY_LABEL, PROPERTY_CATEGORIES, AMENITIES, ADVERTISER_LABEL, ADVERTISER_TYPES, RADIUS_KM } from "@pbs/domain";
 import { SaveSearch } from "@/components/SaveSearch";
 import { ApiError, type SearchResult, type City } from "@pbs/api-client";
 import { publicApi, freshApi } from "@/lib/server-api";
 import { ListingCard } from "@/components/ListingCard";
 import { MapView } from "@/components/MapView";
+import { NearMe } from "@/components/NearMe";
 import { AMENITY_LABEL, categoryLabel } from "@/lib/format";
 
 type SP = Record<string, string | string[] | undefined>;
@@ -72,6 +73,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               <fieldset className="field" style={{ border: 0, padding: 0 }}><legend style={{ fontWeight: 600, fontSize: ".92rem" }}>Amenities</legend>
                 {AMENITIES.slice(0, 10).map((a) => <label key={a} className="check"><input type="checkbox" name="amenities" value={a} defaultChecked={many(sp.amenities).includes(a)} />{AMENITY_LABEL(a)}</label>)}</fieldset>
             </details>
+            {["near", "radiusKm", "bbox", "view"].map((k) => one(sp[k]) && <input key={k} type="hidden" name={k} value={one(sp[k])} />)}
             <input type="hidden" name="sort" value={one(sp.sort) ?? "relevance"} />
             <div className="row" style={{ marginTop: 12 }}><button className="btn btn-primary">Apply</button><Link href="/search" className="btn btn-ghost">Clear</Link></div>
           </form>
@@ -89,10 +91,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               <Link href={link({ view: view === "map" ? undefined : "map" })} className="btn btn-sm btn-ghost">{view === "map" ? "List view" : "Map view"}</Link>
             </nav>
           </div>
+          <div className="row" style={{ marginBottom: 12, gap: 6 }}>
+            <NearMe active={!!one(sp.near)} />
+            {one(sp.near) && <>
+              {RADIUS_KM.map((r) => <Link key={r} href={link({ radiusKm: String(r), page: undefined })} className={`btn btn-sm ${(one(sp.radiusKm) ?? "5") === String(r) ? "btn-navy" : "btn-ghost"}`} aria-current={(one(sp.radiusKm) ?? "5") === String(r) ? "true" : undefined}>{r} km</Link>)}
+              <Link href={link({ near: undefined, radiusKm: undefined, page: undefined })} className="btn btn-sm btn-ghost">Clear location</Link>
+            </>}
+            {one(sp.bbox) && <Link href={link({ bbox: undefined, page: undefined })} className="btn btn-sm btn-ghost">Clear map area</Link>}
+          </div>
           {error && <div className="alert alert-error" role="alert">{error}</div>}
           {res && res.items.length === 0 && <div className="empty card"><h2>No properties match these filters</h2><p>Try removing a filter or searching a nearby locality.</p><Link href="/search" className="btn btn-ghost">Clear filters</Link></div>}
-          {res && res.items.length > 0 && (view === "map"
-            ? <div className="stack"><MapView items={res.items} /><p className="small muted">Map pins show approximate areas, not exact addresses.</p><div className="listing-grid">{res.items.map((l) => <ListingCard key={l.id} l={l} />)}</div></div>
+          {res && (view === "map" || res.items.length > 0) && (view === "map"
+            ? <div className="stack"><MapView items={res.items} bbox={one(sp.bbox)} near={one(sp.near)} /><p className="small muted">Map pins show approximate areas, not exact addresses.</p><div className="listing-grid">{res.items.map((l) => <ListingCard key={l.id} l={l} />)}</div></div>
             : <div className="listing-grid">{res.items.map((l) => <ListingCard key={l.id} l={l} />)}</div>)}
           {res && res.totalPages > 1 && (
             <nav className="pager" aria-label="Pagination">
