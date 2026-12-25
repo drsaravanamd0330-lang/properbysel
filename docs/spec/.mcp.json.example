@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "approved-readonly-github": {
+      "type": "http",
+      "url": "${GITHUB_MCP_URL}"
+    },
+    "approved-browser-testing": {
+      "type": "http",
+      "url": "${BROWSER_MCP_URL}"
+    },
+    "approved-staging-database": {
+      "type": "http",
+      "url": "${STAGING_DB_MCP_URL}"
+    }
+  }
+}

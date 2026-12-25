@@ -1,0 +1,2 @@
+# API contract draft
+OpenAPI 3.1 covers module routes; the five core request schemas are explicit, remaining operation payloads and status-specific responses must be finalized before coding. Application must use server-side ownership/organization checks, CSRF for cookie mutations, per-route request validation, idempotency, pagination, consistent error envelope, versioned API. Webhook is unauthenticated by session but requires verified provider signature and raw payload. No actual service is included.

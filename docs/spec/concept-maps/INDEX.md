@@ -1,0 +1,42 @@
+# 40 module concept maps
+
+- [01 Public website](01-public-website.md) — MVP
+- [02 Registration and authentication](02-registration-and-authentication.md) — MVP
+- [03 Profile management](03-profile-management.md) — MVP
+- [04 Role and permission management](04-role-and-permission-management.md) — MVP
+- [05 Property posting](05-property-posting.md) — MVP
+- [06 Property classification](06-property-classification.md) — MVP
+- [07 Advanced search](07-advanced-search.md) — MVP
+- [08 Interactive map](08-interactive-map.md) — MVP
+- [09 Property detail](09-property-detail.md) — MVP
+- [10 Media management](10-media-management.md) — MVP
+- [11 Virtual tours](11-virtual-tours.md) — III
+- [12 Saved properties](12-saved-properties.md) — MVP
+- [13 Property comparison](13-property-comparison.md) — III
+- [14 Buyer dashboard](14-buyer-dashboard.md) — MVP
+- [15 Seller dashboard](15-seller-dashboard.md) — MVP
+- [16 Tenant dashboard](16-tenant-dashboard.md) — III
+- [17 Landlord dashboard](17-landlord-dashboard.md) — III
+- [18 Agent and broker dashboard](18-agent-and-broker-dashboard.md) — II
+- [19 Builder and developer dashboard](19-builder-and-developer-dashboard.md) — II
+- [20 New project management](20-new-project-management.md) — II
+- [21 Lead and enquiry management](21-lead-and-enquiry-management.md) — MVP
+- [22 Real-time messaging](22-real-time-messaging.md) — III
+- [23 Property visit scheduling](23-property-visit-scheduling.md) — III
+- [24 Property verification](24-property-verification.md) — MVP
+- [25 Property documents](25-property-documents.md) — III
+- [26 Property valuation](26-property-valuation.md) — III
+- [27 Home loan calculator](27-home-loan-calculator.md) — III
+- [28 Rental yield calculator](28-rental-yield-calculator.md) — III
+- [29 AI property assistant](29-ai-property-assistant.md) — III
+- [30 AI fraud detection](30-ai-fraud-detection.md) — III
+- [31 Subscription management](31-subscription-management.md) — II
+- [32 Payments and billing](32-payments-and-billing.md) — II
+- [33 Featured advertising](33-featured-advertising.md) — II
+- [34 Notifications](34-notifications.md) — MVP
+- [35 Reviews and reputation](35-reviews-and-reputation.md) — III
+- [36 Content management](36-content-management.md) — II
+- [37 Property services](37-property-services.md) — III
+- [38 Analytics and reporting](38-analytics-and-reporting.md) — II
+- [39 Super admin control](39-super-admin-control.md) — MVP
+- [40 Security audit and support](40-security-audit-and-support.md) — MVP
