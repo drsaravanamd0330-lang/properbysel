@@ -26,6 +26,7 @@ describe("TOTP", () => {
   it("production refuses to switch staff MFA off or use dev notification channels", () => {
     const base = { APP_ENV: "production", DATABASE_URL: "x", JWT_SECRET: "x".repeat(48), OTP_PROVIDER: "msg91", STORAGE_PROVIDER: "s3", PAYMENT_PROVIDER: "razorpay", EMAIL_PROVIDER: "none", SMS_PROVIDER: "none", WHATSAPP_PROVIDER: "none", PUSH_PROVIDER: "none" };
     expect(() => loadConfig(base as NodeJS.ProcessEnv)).not.toThrow();
+    expect(loadConfig({ ...base, STAFF_MFA_REQUIRED: "", FREE_LISTING_ALLOWANCE: "" } as NodeJS.ProcessEnv)).toMatchObject({ STAFF_MFA_REQUIRED: "true", FREE_LISTING_ALLOWANCE: 3 });
     expect(() => loadConfig({ ...base, STAFF_MFA_REQUIRED: "false" } as NodeJS.ProcessEnv)).toThrow(UnsafeConfigError);
     expect(() => loadConfig({ ...base, EMAIL_PROVIDER: "dev" } as NodeJS.ProcessEnv)).toThrow(UnsafeConfigError);
   });

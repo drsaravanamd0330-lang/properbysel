@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ADVERTISER_TYPES, ADVERTISER_LABEL, TRANSACTION_TYPES, PROPERTY_CATEGORIES, CATEGORY_LABEL, CATEGORY_GROUP,
-  AMENITIES, AREA_UNITS, AREA_UNIT_LABEL, formatINR, rupeesToPaise, type PropertyCategory,
+  ADVERTISER_TYPES, ADVERTISER_LABEL, TRANSACTION_TYPES,
+  AREA_UNITS, AREA_UNIT_LABEL, formatINR, rupeesToPaise, carryAttributes, type PropertyField, type PropertyTypeDef,
 } from "@pbs/domain";
 import type { ListingDraftInput } from "@pbs/validation";
 import { ApiError, type OwnerListing, type City, type Locality } from "@pbs/api-client";
 import { api } from "@/lib/client-api";
+import { Photos } from "./Photos";
 import { AMENITY_LABEL, statusLabel } from "@/lib/format";
 
 const STEPS = ["Who & what", "Property type", "Location", "Details", "Price", "Photos", "Contact", "Review"] as const;
@@ -19,6 +20,7 @@ export function Wizard({ id }: { id: string }) {
   const [draft, setDraft] = useState<Draft>({ attributes: {} });
   const [step, setStep] = useState(1);
   const [cities, setCities] = useState<City[]>([]);
+  const [types, setTypes] = useState<PropertyTypeDef[]>([]);
   const [localities, setLocalities] = useState<Locality[]>([]);
   const [save, setSave] = useState<SaveState>("idle");
   const [loadErr, setLoadErr] = useState<string | null>(null);
@@ -28,7 +30,10 @@ export function Wizard({ id }: { id: string }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    Promise.all([api.listings.get(id), api.geo.cities()]).then(([l, c]) => {
+    Promise.all([api.listings.get(id), api.geo.cities(), api.propertyTypes()]).then(([l, c, p]) => {
+      // A type hidden since this listing was posted stays available to it.
+      const own = l.propertyType && !p.items.some((x) => x.code === l.propertyType!.code) ? [l.propertyType] : [];
+      setTypes([...p.items, ...own]);
       setListing(l); setCities(c.items); setStep(Math.min(l.wizardStep || 1, 8));
       setDraft({
         advertiserType: l.advertiserType ?? undefined, transaction: l.transaction ?? undefined, category: l.category ?? undefined,
@@ -91,7 +96,8 @@ export function Wizard({ id }: { id: string }) {
   if (submitted || listing.status === "PENDING_REVIEW") {
     return <div className="section card card-pad center"><h1>Submitted for review</h1><p className="muted">We check every listing before it goes live. You will get a notification when it is published or if changes are needed.</p><Link className="btn btn-primary" href="/dashboard">Go to my listings</Link></div>;
   }
-  const group = draft.category ? CATEGORY_GROUP[draft.category as PropertyCategory] : null;
+  const type = types.find((c) => c.code === draft.category);
+  const group = type?.group ?? null;
   const err = (k: string) => issues[k] ? <p className="field-error" role="alert">{issues[k]}</p> : null;
   const num = (v: string) => (v === "" ? undefined : Number(v));
   const rupeeInput = (k: "pricePaise" | "rentPaise" | "leasePaise" | "depositPaise" | "maintenancePaise", label: string, hint?: string) => (
@@ -111,7 +117,7 @@ export function Wizard({ id }: { id: string }) {
       </nav>
 
       <section className="card card-pad">
-        {listing.status !== "DRAFT" && <div className="alert alert-warn small">Status: {statusLabel(listing.status)}.{listing.lastReview?.note ? ` Moderator note: “${listing.lastReview.note}”` : ""}{listing.status === "PUBLISHED" ? " Changing price, location, title, description or photos sends the listing back for review." : ""}</div>}
+        {listing.status !== "DRAFT" && <div className="alert alert-warn small">Status: {statusLabel(listing.status)}.{listing.lastReview?.note ? ` Moderator note: “${listing.lastReview.note}”` : ""}{listing.status === "PUBLISHED" ? " Changing price, location, title, description, property details or photos sends the listing back for review." : ""}</div>}
         {!editable && <div className="alert alert-info">This listing cannot be edited in its current state.</div>}
         <h1 style={{ fontSize: "1.4rem" }}>{STEPS[step - 1]}</h1>
 
@@ -127,7 +133,7 @@ export function Wizard({ id }: { id: string }) {
         </>}
 
         {step === 2 && <fieldset className="field" style={{ border: 0, padding: 0 }}><legend className="muted small">Choose the closest match</legend>
-          <div className="choice-grid">{PROPERTY_CATEGORIES.map((c) => <button type="button" key={c} className="choice" aria-pressed={draft.category === c} onClick={() => update({ category: c, attributes: draft.category && CATEGORY_GROUP[draft.category as PropertyCategory] === CATEGORY_GROUP[c] ? draft.attributes : {} })}>{CATEGORY_LABEL[c]}</button>)}</div>{err("category")}
+          <div className="choice-grid">{types.map((c) => <button type="button" key={c.code} className="choice" aria-pressed={draft.category === c.code} onClick={() => { if (c.code !== draft.category) update({ category: c.code, attributes: carryAttributes(draft.attributes, group ?? undefined, c.group), amenities: (draft.amenities ?? []).filter((a) => c.amenities.includes(a)) }); }}>{c.label}</button>)}</div>{err("category")}
           <label className="check" style={{ marginTop: 14 }}><input type="checkbox" checked={!!draft.investmentSuitable} onChange={(e) => update({ investmentSuitable: e.target.checked })} />Also show as suitable for investment <span className="muted small">(do not promise returns)</span></label></fieldset>}
 
         {step === 3 && <>
@@ -184,8 +190,9 @@ export function Wizard({ id }: { id: string }) {
             <div className="field"><label htmlFor="wr">Washrooms</label><input id="wr" className="input" type="number" min={0} value={String(draft.attributes.washrooms ?? "")} onChange={(e) => setAttr("washrooms", num(e.target.value))} /></div>
             <label className="check"><input type="checkbox" checked={!!draft.attributes.loadingAccess} onChange={(e) => setAttr("loadingAccess", e.target.checked)} />Truck loading access</label>
           </div>}
-          {group && group !== "LAND" && <fieldset className="field" style={{ border: 0, padding: 0 }}><legend><b>Amenities</b></legend>
-            <div className="grid-2">{AMENITIES.map((a) => <label key={a} className="check"><input type="checkbox" checked={(draft.amenities ?? []).includes(a)} onChange={(e) => update({ amenities: e.target.checked ? [...(draft.amenities ?? []), a] : (draft.amenities ?? []).filter((x) => x !== a) })} />{AMENITY_LABEL(a)}</label>)}</div></fieldset>}
+          {type?.fields.filter((f) => f.isActive).map((f) => <ExtraField key={f.key} f={f} value={draft.attributes[f.key]} onChange={(v) => setAttr(f.key, v)} error={issues[`attributes.${f.key}`]} />)}
+          {type && type.amenities.length > 0 && <fieldset className="field" style={{ border: 0, padding: 0 }}><legend><b>Amenities</b></legend>
+            <div className="grid-2">{type.amenities.map((a) => <label key={a} className="check"><input type="checkbox" checked={(draft.amenities ?? []).includes(a)} onChange={(e) => update({ amenities: e.target.checked ? [...(draft.amenities ?? []), a] : (draft.amenities ?? []).filter((x) => x !== a) })} />{AMENITY_LABEL(a)}</label>)}</div></fieldset>}
         </>}
 
         {step === 5 && <>
@@ -207,7 +214,7 @@ export function Wizard({ id }: { id: string }) {
           {err("contactConsent")}
         </>}
 
-        {step === 8 && <Review draft={draft} listing={listing} cities={cities} localities={localities} issues={issues} onSubmit={submit} go={go} />}
+        {step === 8 && <Review typeName={type?.label} draft={draft} listing={listing} cities={cities} localities={localities} issues={issues} onSubmit={submit} go={go} />}
 
         <div className="row" style={{ marginTop: 20, borderTop: "1px solid var(--sand-200)", paddingTop: 14 }}>
           {step > 1 && <button className="btn btn-ghost" onClick={() => go(step - 1)}>Back</button>}
@@ -219,45 +226,19 @@ export function Wizard({ id }: { id: string }) {
   );
 }
 
-function Photos({ listing, onChange }: { listing: OwnerListing; onChange: (l: OwnerListing) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [docMsg, setDocMsg] = useState<string | null>(null);
-  async function upload(files: FileList | null) {
-    if (!files?.length) return;
-    setBusy(true); setErr(null);
-    for (const f of Array.from(files)) {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) { setErr(`${f.name}: photos must be JPEG, PNG or WebP`); continue; }
-      if (f.size > 8 * 1024 * 1024) { setErr(`${f.name} is larger than 8 MB`); continue; }
-      const fd = new FormData(); fd.append("file", f);
-      try { await api.listings.uploadPhoto(listing.id, fd); } catch (e) { setErr(`${f.name}: ${e instanceof ApiError ? e.message : "upload failed"}. Try again.`); }
-    }
-    onChange(await api.listings.get(listing.id)); setBusy(false);
+/** One extra detail that an administrator added to this property type. */
+function ExtraField({ f, value, onChange, error }: { f: PropertyField; value: unknown; onChange: (v: unknown) => void; error?: string }) {
+  const id = `x-${f.key}`, err = error ? <p className="field-error" role="alert">{error}</p> : null;
+  const label = <label htmlFor={id}>{f.label}{f.unit ? ` (${f.unit})` : ""} {!f.required && <span className="muted small">(optional)</span>}</label>;
+  if (f.type === "CHOICE" || f.type === "YES_NO") {
+    const options = f.type === "YES_NO" ? ["Yes", "No"] : f.options ?? [];
+    const shown = f.type === "YES_NO" ? (value === true ? "Yes" : value === false ? "No" : "") : String(value ?? "");
+    return <div className="field">{label}<select id={id} value={options.includes(shown) ? shown : ""} aria-invalid={!!error} onChange={(e) => onChange(f.type === "YES_NO" ? (e.target.value ? e.target.value === "Yes" : undefined) : e.target.value)}><option value="">Choose</option>{options.map((o) => <option key={o}>{o}</option>)}</select>{err}</div>;
   }
-  async function remove(mediaId: string) { await api.listings.deletePhoto(listing.id, mediaId); onChange(await api.listings.get(listing.id)); }
-  async function uploadDoc(files: FileList | null) {
-    const f = files?.[0]; if (!f) return;
-    const fd = new FormData(); fd.append("label", f.name); fd.append("file", f);
-    try { await api.listings.uploadDocument(listing.id, fd); setDocMsg(`${f.name} uploaded privately.`); } catch (e) { setDocMsg(e instanceof ApiError ? e.message : "Upload failed"); }
-  }
-  return (
-    <div className="stack">
-      <p className="muted small">Add at least 3 clear photos. We remove location data (GPS) from photos automatically. JPEG, PNG or WebP, up to 8 MB each.</p>
-      <label className="btn btn-navy" style={{ width: "fit-content" }}>{busy ? "Uploading…" : "Add photos"}<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} disabled={busy} /></label>
-      {err && <div className="alert alert-error" role="alert">{err}</div>}
-      {listing.media.length === 0 ? <div className="empty card">No photos yet.</div> : (
-        <div className="photo-grid">{listing.media.map((m, i) => <figure key={m.id}><img src={`/api/proxy${m.url}`} alt={`Photo ${i + 1}`} /><button className="btn btn-sm btn-danger" onClick={() => remove(m.id)} aria-label={`Remove photo ${i + 1}`}>✕</button></figure>)}</div>
-      )}
-      <div className="card card-pad"><h2 style={{ fontSize: "1rem" }}>Supporting documents (optional, private)</h2>
-        <p className="small muted">For example a patta, tax receipt or approval letter. Only you and ProperBySel moderators can see these. Do not upload Aadhaar.</p>
-        <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => uploadDoc(e.target.files)} aria-label="Upload a private document" />
-        {docMsg && <p className="small" role="status">{docMsg}</p>}
-      </div>
-    </div>
-  );
+  return <div className="field">{label}<input id={id} className="input" type={f.type === "NUMBER" ? "number" : "text"} step="any" maxLength={200} value={String(value ?? "")} aria-invalid={!!error} onChange={(e) => onChange(f.type === "NUMBER" ? (e.target.value === "" ? undefined : Number(e.target.value)) : e.target.value)} />{err}</div>;
 }
 
-function Review({ draft, listing, cities, localities, issues, onSubmit, go }: { draft: Draft; listing: OwnerListing; cities: City[]; localities: Locality[]; issues: Record<string, string>; onSubmit: () => void; go: (n: number) => void }) {
+function Review({ typeName, draft, listing, cities, localities, issues, onSubmit, go }: { typeName?: string; draft: Draft; listing: OwnerListing; cities: City[]; localities: Locality[]; issues: Record<string, string>; onSubmit: () => void; go: (n: number) => void }) {
   const [busy, setBusy] = useState(false);
   const stepFor = (path: string) => path.startsWith("attributes") || path === "title" || path === "description" ? 4 : ["cityId", "localityId", "postcode"].includes(path) ? 3 : ["pricePaise", "rentPaise", "leasePaise"].includes(path) ? 5 : path === "contactConsent" ? 7 : path === "category" ? 2 : 1;
   const price = draft.pricePaise ?? draft.rentPaise ?? draft.leasePaise;
@@ -265,7 +246,7 @@ function Review({ draft, listing, cities, localities, issues, onSubmit, go }: { 
     <div className="stack">
       <dl className="facts">
         <div className="fact"><dt className="small muted">Posting as</dt><dd><b>{draft.advertiserType ? ADVERTISER_LABEL[draft.advertiserType] : "—"}</b></dd></div>
-        <div className="fact"><dt className="small muted">Type</dt><dd><b>{draft.category ? CATEGORY_LABEL[draft.category as PropertyCategory] : "—"}</b></dd></div>
+        <div className="fact"><dt className="small muted">Type</dt><dd><b>{typeName ?? "—"}</b></dd></div>
         <div className="fact"><dt className="small muted">Location</dt><dd><b>{localities.find((l) => l.id === draft.localityId)?.name ?? "—"}, {cities.find((c) => c.id === draft.cityId)?.name ?? ""}</b></dd></div>
         <div className="fact"><dt className="small muted">Price</dt><dd><b>{price ? formatINR(price) : "—"}</b></dd></div>
         <div className="fact"><dt className="small muted">Photos</dt><dd><b>{listing.media.length}</b></dd></div>

@@ -1,6 +1,11 @@
 import type { MessageKey } from "./en";
 /** Hindi. MACHINE-GENERATED, PENDING REVIEW by a native speaker before launch. */
 export const hi: Partial<Record<MessageKey, string>> = {
+  "nav.home": "होम",
+  "nav.search": "खोजें",
+  "nav.saved": "सेव किए",
+  "nav.post": "पोस्ट",
+  "nav.profile": "प्रोफ़ाइल",
   "nav.rent": "किराया",
   "nav.buy": "खरीदें",
   "nav.sell": "बेचें",

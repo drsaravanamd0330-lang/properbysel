@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import type { PublicListing } from "@pbs/api-client";
 import { C } from "@/lib/theme";
 import { mediaSource } from "@/lib/api";
-import { headlinePrice, categoryLabel, advertiserLabel, areaLabel } from "@/lib/format";
+import { headlinePrice, advertiserLabel, areaLabel } from "@/lib/format";
 
 export function Button({ title, onPress, variant = "primary", disabled, loading, style, accessibilityHint }: { title: string; onPress: () => void; variant?: "primary" | "ghost" | "navy" | "danger"; disabled?: boolean; loading?: boolean; style?: ViewStyle; accessibilityHint?: string }) {
   const bg = { primary: C.emerald600, ghost: "transparent", navy: C.navy900, danger: C.danger }[variant];
@@ -53,7 +53,7 @@ export function ListingCard({ l }: { l: PublicListing }) {
         <View style={{ flexDirection: "row", gap: 6 }}>{l.isSponsored && <Badge text="Sponsored" tone="warn" />}{l.isDemo && <Badge text="Demo" tone="demo" />}</View>
         <Text style={s.price}>{headlinePrice(l)}</Text>
         <Text style={{ fontWeight: "600", color: C.ink }} numberOfLines={2}>{l.title}</Text>
-        <Text style={s.muted}>{l.bedrooms ? `${l.bedrooms} BHK · ` : ""}{categoryLabel(l.category)}{areaLabel(l) ? ` · ${areaLabel(l)}` : ""}</Text>
+        <Text style={s.muted}>{l.bedrooms ? `${l.bedrooms} BHK · ` : ""}{l.categoryLabel}{areaLabel(l) ? ` · ${areaLabel(l)}` : ""}</Text>
         <Text style={s.muted}>{[l.locality?.name, l.city?.name].filter(Boolean).join(", ")} · {advertiserLabel(l.advertiserType)}</Text>
       </View>
     </Pressable>

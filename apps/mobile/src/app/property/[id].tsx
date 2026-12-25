@@ -7,7 +7,7 @@ import { formatINR } from "@pbs/domain";
 import { api, mediaSource, newKey } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { C } from "@/lib/theme";
-import { headlinePrice, categoryLabel, advertiserLabel, areaLabel, statusLabel } from "@/lib/format";
+import { headlinePrice, advertiserLabel, areaLabel, statusLabel } from "@/lib/format";
 import { useLoad } from "@/components/useLoad";
 import { Badge, Button, ErrorBox, Field, Loading, s } from "@/components/ui";
 
@@ -47,7 +47,7 @@ export default function Property() {
   if (error || !l) return <ErrorBox message={error ?? "Not found"} retry={reload} />;
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ paddingBottom: 40 }}>
-      <Stack.Screen options={{ title: categoryLabel(l.category) }} />
+      <Stack.Screen options={{ title: l.categoryLabel }} />
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} accessibilityLabel={`${l.media.length} photos`}>
         {l.media.map((m, i) => <Image key={m.id} source={mediaSource(m.url)} style={{ width: 400, aspectRatio: 3 / 2 }} accessibilityLabel={`Photo ${i + 1}`} contentFit="cover" />)}
       </ScrollView>
@@ -60,6 +60,7 @@ export default function Property() {
           {l.bedrooms !== null && <Text>{l.bedrooms} BHK</Text>}
           {areaLabel(l) && <Text>Area: {areaLabel(l)}</Text>}
           {l.furnishing && <Text>{statusLabel(l.furnishing)}</Text>}
+          {l.extraDetails.map((d) => <Text key={d.key}>{d.label}: {d.value}</Text>)}
           <Text>Posted by: {advertiserLabel(l.advertiserType)}</Text>
           {l.depositPaise ? <Text>Deposit: {formatINR(l.depositPaise)}</Text> : null}
           {l.maintenancePaise ? <Text>Maintenance: {formatINR(l.maintenancePaise)}/month</Text> : null}

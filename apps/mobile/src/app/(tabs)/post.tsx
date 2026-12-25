@@ -33,7 +33,7 @@ export default function MyListings() {
       renderItem={({ item: l }) => (
         <View style={s.section}>
           <Pressable accessibilityRole="button" onPress={() => ["DRAFT", "CHANGES_REQUESTED", "REJECTED", "PUBLISHED", "PAUSED"].includes(l.status) ? router.push(`/listing/${l.id}`) : undefined}>
-            <Text style={{ fontWeight: "700", color: "#0B2545" }}>{l.title || "Untitled draft"}</Text>
+            <Text style={{ fontWeight: "700", color: "#0B2039" }}>{l.title || "Untitled draft"}</Text>
             <Text style={s.muted}>{headlinePrice(l)} · {l.locality?.name ?? "No location"} · {l.enquiryCount ?? 0} enquiries</Text>
           </Pressable>
           <View style={[s.row, { marginTop: 8 }]}>

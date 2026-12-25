@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated 2026-12-06. Key: **Tested** = covered by an automated test that passed · **Implemented** = built and used manually, no dedicated test · **Simulated** = development substitute only · **Not started** · **Blocked** = needs an external account or decision.
+Updated 2026-12-25. Key: **Tested** = covered by an automated test that passed · **Implemented** = built and used manually, no dedicated test · **Simulated** = development substitute only · **Not started** · **Blocked** = needs an external account or decision.
 
 ## Phase 1–2: first workflow (account → draft → submit → moderate → publish → search → enquire → inbox)
 
@@ -87,7 +87,7 @@ Updated 2026-12-06. Key: **Tested** = covered by an automated test that passed �
 
 | Area | Status | Notes |
 |---|---|---|
-| Staff two-step verification (authenticator app, TOTP) | Tested | API tests (RFC 6238 vector, lock-out, login, refresh) + browser E2E. Secrets encrypted at rest. Required outside development; production refuses to switch it off. No recovery codes yet: an admin who loses the phone needs another admin to clear `mfaEnabledAt` in the database. |
+| Staff two-step verification (authenticator app, TOTP) | Tested | API tests (RFC 6238 vector, lock-out, login, refresh) + browser E2E. Secrets encrypted at rest. Required outside development; production refuses to switch it off. Recovery codes: see Phase 6. |
 | CSRF protection on the web proxy | Tested | Origin / Sec-Fetch-Site check on every state-changing proxy and auth route (E2E sends a forged Origin and gets 403). |
 | RERA number fields | Tested | Builder sale listings of homes and plots must give one; shown publicly as stated by the advertiser. Web wizard, mobile editor, property pages. |
 | Free listing allowance and Agent Pro quota | Tested | 3 active listings free; Agent Pro raises to its quota. Enforced on submit and renew (402 with an upgrade link). |
@@ -98,13 +98,41 @@ Updated 2026-12-06. Key: **Tested** = covered by an automated test that passed �
 | Mobile: saved searches, compare, support, notification settings, calculators, language, two-step login | Tested | Driven in the exported web build at phone size (`e2e/features.e2e.mjs`). Android and iOS bundles compile. |
 | Calculators page (EMI, area units, rent affordability) | Tested | `/tools` on web, Calculators screen on mobile. |
 
+## Phase 6: Development Pack v1.0, MVP gaps (25 December 2026)
+
+The pack is in `docs/spec/`, its agents and skills in `.claude/`, and the module-by-module comparison in `docs/MODULE_STATUS.md`.
+
+| Area | Status | Notes |
+|---|---|---|
+| Map search uses rounded locations only | Tested | **Privacy fix.** The map-area filter compared exact private coordinates, so a shrinking box could reveal an address. It now uses the same ~1 km grid the public sees. |
+| Sign-out, blocking and role changes take effect at once | Tested | **Security fix.** Access tokens used to work until they expired (up to 30 minutes). Every signed-in request now checks its session. Everyone must sign in again after this release. |
+| Two-step recovery codes | Tested | 8 single-use codes, stored hashed, renewable. Web and mobile sign-in accept them. |
+| Signed-in devices | Tested | List, sign out one or all others. Web only. |
+| Download my data | Tested | JSON copy of the person's own data; excludes other people's messages and staff notes. Web only. Lists document names, not the files. Legal review still needed for DPDP. |
+| Last active admin is protected | Tested | Cannot be deleted, blocked or demoted, including when two admins act at once. |
+| Near me, 2/5/10/25 km radius, map clusters, search this area | Tested | Web only. The browser rounds the person's location before sending it. Map tiles were blocked in the build sandbox, so check the map background on a normal connection. |
+| Installable website (PWA) and offline page | Tested | Only a static offline page and the logo are cached. |
+| Pack brand palette and fonts, phone navigation bar, light motion | Implemented | Web and mobile colours; fonts self-hosted, web only. Dark theme not built. |
+
+## Phase 7: remaining MVP modules (25 December 2026)
+
+| Area | Status | Notes |
+|---|---|---|
+| Photo order and cover photo | Tested | Web: arrows, drag and drop, "Cover" button. Mobile: arrows. A new order on a live listing needs no new review; new photos still do. |
+| Photos added during review | Tested | A moderator who opened the listing earlier must look again before deciding. Photos of closed or expired listings can no longer be changed. |
+| Owner verification requests | Tested | Property visit or document review, staff queue, more-information replies, cancel, notifications. Staff cannot check their own listing. Web only. |
+| Checks lapse when the property changes | Tested | Changing the address, locality, PIN code, map position or type removes earlier visit and document checks. |
+| Property types managed by admins | Tested | Extra questions (text, number, yes/no, list), amenities, show or hide, conflict check when two admins edit, audit log. The migration keeps every listing's type. |
+| Property details need review on live listings | Tested | Changing details such as area or extra answers on a live listing now goes back to review; before, it did not. |
+| Blank lines in `.env` | Tested | **Fix.** The sample `.env` had a blank `STAFF_MFA_REQUIRED`, which stopped the API from starting. Blank now means the default. |
+
 ## Not started yet
 
-CAPTCHA before OTP; MFA recovery codes; push receipt checking (Expo receipts) and email bounce handling; data export for users (DPDP access request); full Tamil/Hindi coverage and review; Twilio adapter; native Android/iOS builds (need Expo/EAS and Apple accounts).
+CAPTCHA before OTP; push receipt checking (Expo receipts) and email bounce handling; full Tamil/Hindi coverage and review; Twilio adapter; native Android/iOS builds (need Expo/EAS and Apple accounts).
 
 ## Known limitations
 
-- Web session tokens live in httpOnly cookies via a Next.js proxy route; CSRF relies on SameSite=Lax. A CSRF token should be added before launch.
+- Web session tokens live in httpOnly cookies via a Next.js proxy route; CSRF is covered by Origin / Sec-Fetch-Site checks plus SameSite=Lax. The proxy shares one token refresh between parallel requests in memory, so several web instances need sticky sessions or a shared store.
 - Search uses PostgreSQL `ILIKE`; fine for a city launch, will need full-text or a search index at scale.
 - Rate limits: OTP requests are capped per phone (5 per 10 minutes) and per IP (10 per 10 minutes, in memory). Behind several API instances the IP limit needs a shared store such as Redis.
 - Nothing has been load-tested or security-audited. This is **not production-ready**.

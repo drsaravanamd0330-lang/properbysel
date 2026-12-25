@@ -1,11 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CATEGORY_LABEL, PROPERTY_CATEGORIES } from "@pbs/domain";
 import type { City } from "@pbs/api-client";
 import { useT } from "./I18n";
 
-export function HeroSearch({ cities }: { cities: City[] }) {
+export function HeroSearch({ cities, types }: { cities: City[]; types: { code: string; label: string }[] }) {
   const router = useRouter();
   const t = useT();
   const [tx, setTx] = useState<"RENT" | "SALE" | "SELL">("RENT");
@@ -40,7 +39,7 @@ export function HeroSearch({ cities }: { cities: City[] }) {
           <div><label htmlFor="hs-cat" className="small">{t("search.type")}</label>
             <select id="hs-cat" value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">{t("search.allTypes")}</option>
-              {PROPERTY_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
+              {types.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
             </select></div>
           <div style={{ alignSelf: "end" }}><button className="btn btn-primary" style={{ width: "100%" }}>{t("search.submit")}</button></div>
         </div>

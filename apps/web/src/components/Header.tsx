@@ -25,7 +25,7 @@ export async function Header() {
           <Link href="/tools">{t("nav.tools")}</Link>
         </nav>
         <div className="spacer" />
-        <Link href="/post-property" className="btn btn-primary btn-sm">{t("nav.postProperty")} <span className="badge" style={{ background: "#fff", color: "var(--emerald-700)" }}>{t("nav.free")}</span></Link>
+        <Link href="/post-property" className="btn btn-primary btn-sm header-post">{t("nav.postProperty")} <span className="badge" style={{ background: "#fff", color: "var(--emerald-700)" }}>{t("nav.free")}</span></Link>
         <LanguageSwitcher />
         <AccountMenu signedIn={signedIn} isStaff={isStaff} />
       </div>

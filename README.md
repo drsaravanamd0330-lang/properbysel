@@ -44,6 +44,7 @@ pnpm --filter @pbs/web build
 node e2e/flow.e2e.mjs             # browser test of the full first workflow (API + web running, Playwright installed)
 node e2e/mobile.e2e.mjs           # mobile app (exported web build on :8081) shares data with the website
 node e2e/features.e2e.mjs         # calculators, Tamil/Hindi, support tickets, staff two-step login, CSRF, mobile saved searches/compare
+node e2e/mvp.e2e.mjs              # property types, photo order, verification requests; run before features (set APP_URL to include the app)
 ```
 
 The integration tests only run against a database whose name ends in `_test`.

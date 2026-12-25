@@ -32,16 +32,10 @@ enum TransactionType {
   LEASE
 }
 
-enum PropertyCategory {
-  APARTMENT
-  INDEPENDENT_HOUSE
-  VILLA
-  RESIDENTIAL_PLOT
-  AGRICULTURAL_LAND
-  COMMERCIAL_OFFICE
-  SHOP
-  WAREHOUSE
-  INDUSTRIAL
+enum CategoryGroup {
+  RESIDENTIAL
+  LAND
+  COMMERCIAL
 }
 
 enum ListingStatus {
@@ -148,6 +142,8 @@ model User {
   tickets         SupportTicket[]    @relation("TicketRequester")
   assignedTickets SupportTicket[]    @relation("TicketAssignee")
   ticketMessages  TicketMessage[]
+  recoveryCodes   MfaRecoveryCode[]
+  verificationRequests VerificationRequest[]
 }
 
 model UserRole {
@@ -182,7 +178,20 @@ model Session {
   revokedAt        DateTime?
   mfaVerified      Boolean   @default(false)
   createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime  @default(now()) // updated when the refresh token rotates
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// One-time codes for signing in when the authenticator app is lost. Only hashes are stored.
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -241,7 +250,7 @@ model Listing {
   status              ListingStatus     @default(DRAFT)
   advertiserType      AdvertiserType?
   transaction         TransactionType?
-  category            PropertyCategory?
+  category            String? // PropertyType.code
   title               String?
   description         String?
   cityId              String?
@@ -286,6 +295,7 @@ model Listing {
   organization Organization?      @relation(fields: [organizationId], references: [id])
   city         City?              @relation(fields: [cityId], references: [id])
   locality     Locality?          @relation(fields: [localityId], references: [id])
+  propertyType PropertyType?      @relation(fields: [category], references: [code])
   media        Media[]
   documents    PrivateDocument[]
   reviews      ModerationReview[]
@@ -294,12 +304,29 @@ model Listing {
   reports      Report[]
   verifications Verification[]
   entitlements  Entitlement[]
+  verificationRequests VerificationRequest[]
 
   @@index([status, cityId, transaction, category])
   @@index([status, publishedAt])
   @@index([status, sortPricePaise])
   @@index([lat, lng])
   @@index([ownerId, status])
+}
+
+/// Property types an administrator manages. `group` fixes the built-in attributes and never changes.
+/// `fields` holds extra details (PropertyField[]); a field is switched off rather than removed so older listings stay readable.
+model PropertyType {
+  code      String        @id
+  label     String
+  group     CategoryGroup
+  amenities String[]
+  fields    Json          @default("[]")
+  isActive  Boolean       @default(false)
+  position  Int           @default(0)
+  version   Int           @default(1)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  listings  Listing[]
 }
 
 model Media {
@@ -345,6 +372,35 @@ model ModerationReview {
   moderator   User          @relation("ReviewModerator", fields: [moderatorId], references: [id])
 
   @@index([listingId, createdAt])
+}
+
+enum VerificationRequestStatus {
+  PENDING
+  NEEDS_INFO
+  APPROVED
+  DECLINED
+  CANCELLED
+}
+
+/// An owner asking staff to carry out a check on a listing. Approval creates the Verification.
+model VerificationRequest {
+  id          String                    @id @default(cuid())
+  listingId   String
+  requesterId String
+  kind        VerificationKind
+  status      VerificationRequestStatus @default(PENDING)
+  openKey     String?                   @unique // listing and kind while open, so only one can be open at a time
+  message     String?
+  staffNote   String? // shown to the owner
+  reviewedBy  String?
+  reviewedAt  DateTime?
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+  listing     Listing                   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  requester   User                      @relation(fields: [requesterId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([listingId])
 }
 
 model Verification {

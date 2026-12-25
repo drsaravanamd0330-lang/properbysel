@@ -3,7 +3,9 @@ import sharp, { type OutputInfo } from "sharp";
 import { randomUUID } from "node:crypto";
 import type { AppContext } from "../context";
 import { requireUser, isModerator } from "../lib/auth";
-import { HttpError, notFound, forbidden } from "../lib/errors";
+import { HttpError, notFound, forbidden, conflict } from "../lib/errors";
+import { PHOTO_EDITABLE, type ListingStatus } from "@pbs/domain";
+import { mediaOrderSchema } from "@pbs/validation";
 import { loadOwned } from "./listings";
 import { signFileToken, verifyFileToken } from "../lib/crypto";
 import { audit } from "../lib/audit";
@@ -13,6 +15,9 @@ const DOC_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
 const MAX_PHOTO = 8 * 1024 * 1024;
 const MAX_DOC = 10 * 1024 * 1024;
 const MAX_PHOTOS = 20;
+const assertEditable = (status: ListingStatus) => {
+  if (!PHOTO_EDITABLE.includes(status)) throw conflict(`Photos cannot be changed while the listing is ${status.toLowerCase().replace("_", " ")}`);
+};
 
 export async function mediaRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db, storage, cfg } = ctx;
@@ -21,6 +26,7 @@ export async function mediaRoutes(app: FastifyInstance, ctx: AppContext) {
     const u = requireUser(req);
     const { l, actor } = await loadOwned(ctx, (req.params as { id: string }).id, u);
     if (actor !== "OWNER") throw forbidden();
+    assertEditable(l.status);
     if (l.media.length >= MAX_PHOTOS) throw new HttpError(400, "TOO_MANY_PHOTOS", `A listing can have up to ${MAX_PHOTOS} photos`);
     const file = await req.file({ limits: { fileSize: MAX_PHOTO } });
     if (!file) throw new HttpError(400, "NO_FILE", "Choose a photo to upload");
@@ -35,11 +41,14 @@ export async function mediaRoutes(app: FastifyInstance, ctx: AppContext) {
     } catch { throw new HttpError(415, "INVALID_IMAGE", "That file is not a valid image"); }
     const key = `public/listings/${l.id}/${randomUUID()}.webp`;
     await storage.put(key, out);
-    const m = await db.media.create({ data: { listingId: l.id, storageKey: key, mimeType: "image/webp", bytes: out.length, width: meta.width, height: meta.height, position: l.media.length } });
+    const m = await db.media.create({ data: { listingId: l.id, storageKey: key, mimeType: "image/webp", bytes: out.length, width: meta.width, height: meta.height, position: Math.max(-1, ...l.media.map((x) => x.position)) + 1 } });
     if (l.status === "PUBLISHED" || l.status === "PAUSED") {
       // New photos on a live listing need review.
       const { transition } = await import("./listings");
       await transition(ctx, l, "EDIT_MATERIAL", "OWNER", u.id);
+    } else if (l.status === "PENDING_REVIEW") {
+      // Counts as a new submission, so a moderator who opened the listing earlier must look again before deciding.
+      await db.listing.updateMany({ where: { id: l.id, status: "PENDING_REVIEW" }, data: { submittedAt: new Date() } });
     }
     reply.code(201);
     return { id: m.id, url: `/v1/media/${m.id}`, width: m.width, height: m.height };
@@ -50,10 +59,29 @@ export async function mediaRoutes(app: FastifyInstance, ctx: AppContext) {
     const p = req.params as { id: string; mediaId: string };
     const { l, actor } = await loadOwned(ctx, p.id, u);
     if (actor !== "OWNER") throw forbidden();
+    assertEditable(l.status);
     const m = l.media.find((x) => x.id === p.mediaId);
     if (!m) throw notFound("Photo");
     await db.media.delete({ where: { id: m.id } });
     await storage.remove(m.storageKey);
+    return { ok: true };
+  });
+
+  /** Sets the photo order; the first photo is the cover. Moving photos that were already reviewed needs no new review. */
+  app.put<{ Params: { id: string } }>("/v1/listings/:id/media/order", async (req) => {
+    const u = requireUser(req);
+    const { mediaIds } = mediaOrderSchema.parse(req.body);
+    const { l, actor } = await loadOwned(ctx, req.params.id, u);
+    if (actor !== "OWNER") throw forbidden();
+    assertEditable(l.status);
+    await db.$transaction(async (tx) => {
+      // Lock the listing so two saves cannot interleave, then insist on exactly the photos it has now.
+      await tx.$queryRaw`SELECT 1 FROM "Listing" WHERE "id" = ${l.id} FOR UPDATE`;
+      const now = await tx.media.findMany({ where: { listingId: l.id }, select: { id: true } });
+      const ids = new Set(mediaIds);
+      if (ids.size !== mediaIds.length || ids.size !== now.length || !now.every((m) => ids.has(m.id))) throw conflict("The photos changed since you opened this page. Reload and try again.");
+      for (const [position, id] of mediaIds.entries()) await tx.media.update({ where: { id }, data: { position } });
+    });
     return { ok: true };
   });
 

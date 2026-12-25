@@ -1,5 +1,10 @@
 /** English source strings. Keys are stable; add new keys here first. */
 export const en = {
+  "nav.home": "Home",
+  "nav.search": "Search",
+  "nav.saved": "Saved",
+  "nav.post": "Post",
+  "nav.profile": "Profile",
   "nav.rent": "Rent",
   "nav.buy": "Buy",
   "nav.sell": "Sell",

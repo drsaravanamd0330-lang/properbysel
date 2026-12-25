@@ -1,4 +1,4 @@
-import { formatINR, formatINRShort, CATEGORY_LABEL, ADVERTISER_LABEL, AREA_UNIT_LABEL, type PropertyCategory, type AdvertiserType, type AreaUnit } from "@pbs/domain";
+import { formatINR, formatINRShort, ADVERTISER_LABEL, AREA_UNIT_LABEL, type AdvertiserType, type AreaUnit } from "@pbs/domain";
 import type { PublicListing } from "@pbs/api-client";
 
 export function headlinePrice(l: Pick<PublicListing, "transaction" | "pricePaise" | "rentPaise" | "leasePaise">): string {
@@ -7,7 +7,6 @@ export function headlinePrice(l: Pick<PublicListing, "transaction" | "pricePaise
   if (l.transaction === "LEASE" && l.leasePaise) return `${formatINRShort(l.leasePaise)} lease`;
   return "Price on request";
 }
-export const categoryLabel = (c: string | null) => (c ? CATEGORY_LABEL[c as PropertyCategory] ?? c : "Property");
 export const advertiserLabel = (a: string | null) => (a ? ADVERTISER_LABEL[a as AdvertiserType] : "Advertiser");
 export const txLabel = (t: string | null) => (t === "SALE" ? "For sale" : t === "RENT" ? "For rent" : t === "LEASE" ? "For lease" : "");
 export function areaLabel(l: Pick<PublicListing, "areaValue" | "areaUnit" | "areaSqft">): string | null {

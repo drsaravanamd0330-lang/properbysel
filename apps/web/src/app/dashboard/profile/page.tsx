@@ -18,6 +18,14 @@ function ProfileForm() {
     catch (e) { if (e instanceof ApiError) setErrs(e.fieldErrors); setMsg(e instanceof ApiError ? e.message : "Could not save"); }
   }
   if (loading) return <Loading />; if (error) return <ErrorBox error={error} retry={reload} />;
+  async function download() {
+    setMsg(null);
+    try {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(await api.me.exportData(), null, 2)], { type: "application/json" }));
+      const a = document.createElement("a"); a.href = url; a.download = "properbysel-my-data.json"; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { setMsg(e instanceof ApiError ? e.message : "Could not prepare your data"); }
+  }
   async function deleteAccount() {
     if (window.prompt("This closes all your listings and signs you out everywhere. Paid receipts are kept as required by law. Type DELETE to confirm.") !== "DELETE") return;
     try { await api.me.deleteAccount(); await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/"; }
@@ -33,6 +41,7 @@ function ProfileForm() {
       {msg && <p className="small" role="status">{msg}</p>}
       <button className="btn btn-primary">Save</button>
     </form>
+    <div className="card card-pad"><h2 style={{ fontSize: "1.1rem", marginTop: 0 }}>Your data</h2><p className="small muted">Download a copy of your profile, listings, enquiries, messages you sent, orders and support requests. The file is private, so keep it somewhere safe.</p><button type="button" className="btn btn-ghost btn-sm" onClick={download}>Download my data</button></div>
     <div className="card card-pad"><h2 style={{ fontSize: "1.1rem", marginTop: 0 }}>Delete account</h2><p className="small muted">Closes your listings, removes your profile and signs you out on every device.</p><button type="button" className="btn btn-ghost btn-sm" onClick={deleteAccount}>Delete my account</button></div>
     </div>
   );

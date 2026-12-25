@@ -1,0 +1,27 @@
+# Proposed staging template. App image must be built after implementation.
+services:
+  app:
+    image: ${APP_IMAGE:?set reviewed immutable app image}
+    env_file: .env
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-properbysel}
+      POSTGRES_USER: ${POSTGRES_USER:-properbysel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set secure password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+volumes:
+  pgdata:

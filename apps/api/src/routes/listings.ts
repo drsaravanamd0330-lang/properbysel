@@ -1,25 +1,25 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { Prisma, Listing } from "@prisma/client";
+import { Prisma, type Listing } from "@prisma/client";
 import { listingDraftSchema, validateForSubmit, type ListingDraftInput } from "@pbs/validation";
 import {
-  nextStatus, actorFor, FREELY_EDITABLE, MATERIAL_FIELDS, LISTING_TTL_DAYS, CATEGORY_GROUP, toSqft,
-  TransitionError, type ListingAction, type ListingStatus, type AreaUnit,
+  nextStatus, actorFor, FREELY_EDITABLE, MATERIAL_FIELDS, LISTING_TTL_DAYS, toSqft,
+  TransitionError, type CategoryGroup, type ListingAction, type ListingStatus, type AreaUnit,
 } from "@pbs/domain";
 import type { AppContext } from "../context";
 import { requireUser, type AuthUser } from "../lib/auth";
 import { HttpError, notFound, forbidden, conflict } from "../lib/errors";
 import { ownerListing } from "../lib/serialize";
+import { typeDef } from "../lib/property-types";
 import { audit } from "../lib/audit";
 
-const include = { media: true, city: true, locality: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
+const include = { media: true, city: true, locality: true, propertyType: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
 
 /** Columns derived from attributes and prices, used for indexed search. */
-export function derived(l: Pick<Listing, "category" | "transaction" | "pricePaise" | "rentPaise" | "leasePaise" | "attributes">) {
+export function derived(l: Pick<Listing, "transaction" | "pricePaise" | "rentPaise" | "leasePaise" | "attributes">, group: CategoryGroup | undefined) {
   const a = (l.attributes ?? {}) as Record<string, unknown>;
   const n = (v: unknown) => (v === undefined || v === null || v === "" ? undefined : Number(v));
   const out: Prisma.ListingUpdateInput = {};
-  const group = l.category ? CATEGORY_GROUP[l.category] : undefined;
   if (group === "RESIDENTIAL") {
     out.bedrooms = n(a.bedrooms) ?? null;
     out.furnishing = (a.furnishing as Listing["furnishing"]) ?? null;
@@ -56,8 +56,8 @@ export async function transition(ctx: AppContext, l: Listing, action: ListingAct
   if (to === "PENDING_REVIEW") data.submittedAt = now;
   if (to === "PUBLISHED" && action === "APPROVE") { data.publishedAt = now; data.expiresAt = new Date(now.getTime() + LISTING_TTL_DAYS * 86400_000); }
   if (to === "SOLD" || to === "RENTED" || to === "ARCHIVED") data.closedAt = now;
-  // Optimistic concurrency: only update if status is unchanged since we read it.
-  const res = await ctx.db.listing.updateMany({ where: { id: l.id, status: l.status }, data: data as Prisma.ListingUpdateManyMutationInput });
+  // Optimistic concurrency: only update if status and submission are unchanged since we read them.
+  const res = await ctx.db.listing.updateMany({ where: { id: l.id, status: l.status, submittedAt: l.submittedAt }, data: data as Prisma.ListingUpdateManyMutationInput });
   if (res.count !== 1) throw conflict("This listing was changed by someone else. Reload and try again.");
   await audit(ctx.db, actorId, `LISTING_${action}`, "Listing", l.id, { from: l.status, to });
   return to;
@@ -91,13 +91,21 @@ const actionSchema = z.object({ action: z.enum(["PAUSE", "RESUME", "MARK_SOLD", 
 export async function listingRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db } = ctx;
 
+  /** A listing can keep a type that has since been hidden, but cannot move to one. */
+  async function checkType(code: string | undefined, current: string | null) {
+    if (!code || code === current) return;
+    const t = await db.propertyType.findUnique({ where: { code } });
+    if (!t?.isActive) throw new HttpError(400, "VALIDATION", "Please check the highlighted fields", [{ path: "category", message: "Choose a property type from the list" }]);
+  }
+
   app.post("/v1/listings", { config: { rateLimit: { max: 30, timeWindow: "1 hour" } } }, async (req, reply) => {
     const u = requireUser(req);
     const drafts = await db.listing.count({ where: { ownerId: u.id, status: "DRAFT" } });
     if (drafts >= 20) throw new HttpError(429, "TOO_MANY_DRAFTS", "You have too many drafts. Finish or delete some first.");
     const body = listingDraftSchema.parse(req.body ?? {});
+    await checkType(body.category, null);
     const l = await db.listing.create({ data: { ...toData(body), ownerId: u.id }, include });
-    await db.listing.update({ where: { id: l.id }, data: derived(l) });
+    await db.listing.update({ where: { id: l.id }, data: derived(l, l.propertyType?.group) });
     if (!u.roles.includes("ADVERTISER")) await db.userRole.upsert({ where: { userId_role: { userId: u.id, role: "ADVERTISER" } }, create: { userId: u.id, role: "ADVERTISER" }, update: {} });
     await audit(db, u.id, "LISTING_CREATE", "Listing", l.id);
     reply.code(201);
@@ -128,6 +136,7 @@ export async function listingRoutes(app: FastifyInstance, ctx: AppContext) {
     const { l, actor } = await loadOwned(ctx, (req.params as { id: string }).id, u);
     if (actor !== "OWNER") throw forbidden("Only the advertiser can edit this listing");
     const body = listingDraftSchema.parse(req.body ?? {});
+    await checkType(body.category, l.category);
     const data = toData(body);
     if (body.cityId && body.localityId) {
       const loc = await db.locality.findUnique({ where: { id: body.localityId } });
@@ -137,18 +146,20 @@ export async function listingRoutes(app: FastifyInstance, ctx: AppContext) {
     if (FREELY_EDITABLE.includes(l.status)) {
       // ok
     } else if (l.status === "PUBLISHED" || l.status === "PAUSED") {
-      const material = MATERIAL_FIELDS.some((f) => f in body && JSON.stringify((body as Record<string, unknown>)[f]) !== JSON.stringify(normalize((l as Record<string, unknown>)[f])));
+      const material = MATERIAL_FIELDS.some((f) => changed(body, l, f));
       if (material) {
         const updated = await db.listing.update({ where: { id: l.id }, data, include });
-        await db.listing.update({ where: { id: l.id }, data: derived(updated) });
+        await db.listing.update({ where: { id: l.id }, data: derived(updated, updated.propertyType?.group) });
         await transition(ctx, updated, "EDIT_MATERIAL", "OWNER", u.id);
+        await dropStaleChecks(ctx, l, body, u.id);
         return { ...ownerListing(await db.listing.findUniqueOrThrow({ where: { id: l.id }, include })), notice: "Your changes will be visible after review." };
       }
     } else {
       throw conflict(`This listing cannot be edited while it is ${l.status.toLowerCase().replace("_", " ")}`);
     }
     const updated = await db.listing.update({ where: { id: l.id }, data, include });
-    await db.listing.update({ where: { id: l.id }, data: derived(updated) });
+    await db.listing.update({ where: { id: l.id }, data: derived(updated, updated.propertyType?.group) });
+    await dropStaleChecks(ctx, l, body, u.id);
     return ownerListing(await db.listing.findUniqueOrThrow({ where: { id: l.id }, include }));
   });
 
@@ -156,7 +167,8 @@ export async function listingRoutes(app: FastifyInstance, ctx: AppContext) {
     const u = requireUser(req);
     const { l, actor } = await loadOwned(ctx, (req.params as { id: string }).id, u);
     if (actor !== "OWNER") throw forbidden();
-    const issues = validateForSubmit({ ...fromRow(l), mediaCount: l.media.length });
+    const issues = validateForSubmit({ ...fromRow(l), mediaCount: l.media.length }, typeDef(l.propertyType));
+    if (l.status === "DRAFT" && l.propertyType?.isActive === false) issues.push({ path: "category", message: `"${l.propertyType.label}" is no longer offered. Choose another property type.` });
     if (issues.length) throw new HttpError(422, "INCOMPLETE", "Some details are missing", issues);
     if (l.status === "DRAFT") await enforceAllowance(ctx, u.id, l.id);
     await transition(ctx, l, "SUBMIT", "OWNER", u.id);
@@ -182,7 +194,27 @@ export async function listingRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 }
 
-function normalize(v: unknown) { return typeof v === "bigint" ? Number(v) : v; }
+/** Comparable form of a stored or submitted value: key order, empty text and number types do not count as changes. */
+function comparable(v: unknown): unknown {
+  if (v === undefined || v === null || v === "") return null;
+  if (typeof v === "bigint" || Prisma.Decimal.isDecimal(v)) return Number(v);
+  if (v instanceof Date) return v.toISOString();
+  if (Array.isArray(v)) return v.map(comparable);
+  if (typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => comparable(x) !== null).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, comparable(x)]));
+  return v;
+}
+/** Coordinates are stored to 6 decimals, so compare them that way. */
+const asStored = (f: string, v: unknown) => ((f === "lat" || f === "lng") && typeof v === "number" ? Number(v.toFixed(6)) : v);
+const changed = (body: ListingDraftInput, l: Listing, f: string) => f in body && JSON.stringify(comparable(asStored(f, (body as Record<string, unknown>)[f]))) !== JSON.stringify(comparable((l as Record<string, unknown>)[f]));
+
+/** A visit or document check describes one property. If the listing now points somewhere else, the check no longer holds. */
+const PROPERTY_IDENTITY = ["category", "cityId", "localityId", "address", "postcode", "lat", "lng"] as const;
+async function dropStaleChecks(ctx: AppContext, before: Listing, body: ListingDraftInput, userId: string) {
+  const fields = PROPERTY_IDENTITY.filter((f) => changed(body, before, f));
+  if (!fields.length) return;
+  const r = await ctx.db.verification.deleteMany({ where: { listingId: before.id } });
+  if (r.count) await audit(ctx.db, userId, "VERIFICATION_LAPSED", "Listing", before.id, { changed: fields, removed: r.count });
+}
 
 function toData(b: ListingDraftInput): Prisma.ListingUncheckedUpdateInput & Prisma.ListingUncheckedCreateInput {
   const d: Record<string, unknown> = { ...b };

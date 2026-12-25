@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
 import { searchQuerySchema, reportSchema } from "@pbs/validation";
+import { gridRange, radiusRows } from "@pbs/domain";
 import type { AppContext } from "../context";
 import { notFound, HttpError } from "../lib/errors";
 import { publicListing } from "../lib/serialize";
@@ -9,7 +10,7 @@ import { requireUser } from "../lib/auth";
 import { audit } from "../lib/audit";
 
 type SearchQuery = z.infer<typeof searchQuerySchema>;
-const include = { media: true, city: true, locality: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
+const include = { media: true, city: true, locality: true, propertyType: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
 const arr = <T>(v: T | T[] | undefined): T[] | undefined => (v === undefined ? undefined : Array.isArray(v) ? v : [v]);
 
 /** The single definition of "publicly visible". */
@@ -33,7 +34,12 @@ export function searchFilters(q: SearchQuery, now = new Date()): Prisma.ListingW
   const am = arr(q.amenities); if (am) and.push({ amenities: { hasEvery: am } });
   if (q.bbox) {
     const [minLng, minLat, maxLng, maxLat] = q.bbox.split(",").map(Number) as [number, number, number, number];
-    and.push({ lat: { gte: minLat, lte: maxLat }, lng: { gte: minLng, lte: maxLng } });
+    const lat = gridRange(minLat, maxLat), lng = gridRange(minLng, maxLng);
+    and.push(lat && lng ? { lat, lng } : { id: { in: [] } });
+  }
+  if (q.near) {
+    const [lat, lng] = q.near.split(",").map(Number) as [number, number];
+    and.push({ OR: radiusRows({ lat, lng }, q.radiusKm) });
   }
   if (q.q) {
     const t = q.q;

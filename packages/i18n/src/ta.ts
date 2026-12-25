@@ -1,6 +1,11 @@
 import type { MessageKey } from "./en";
 /** Tamil. MACHINE-GENERATED, PENDING REVIEW by a native speaker before launch. */
 export const ta: Partial<Record<MessageKey, string>> = {
+  "nav.home": "முகப்பு",
+  "nav.search": "தேடல்",
+  "nav.saved": "சேமித்தவை",
+  "nav.post": "பதிவிடு",
+  "nav.profile": "சுயவிவரம்",
   "nav.rent": "வாடகை",
   "nav.buy": "வாங்க",
   "nav.sell": "விற்க",

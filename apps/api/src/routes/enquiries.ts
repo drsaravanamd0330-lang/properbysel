@@ -9,7 +9,7 @@ import { requireUser } from "../lib/auth";
 import { HttpError, notFound, forbidden, conflict } from "../lib/errors";
 import { publicListing } from "../lib/serialize";
 
-const listingInclude = { media: true, city: true, locality: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
+const listingInclude = { media: true, city: true, locality: true, propertyType: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
 
 export async function enquiryRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db } = ctx;

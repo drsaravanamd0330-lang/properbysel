@@ -4,13 +4,15 @@ import { STAFF_ROLES } from "@pbs/domain";
 import { newTotpSecret, otpauthUri, sealSecret, openSecret, verifyTotp } from "../lib/totp";
 import type { Role } from "@pbs/domain";
 import type { AppContext } from "../context";
-import { sha256, sixDigitCode, randomToken, safeEqual } from "../lib/crypto";
+import { sha256, sixDigitCode, randomToken, safeEqual, recoveryCode, hashRecoveryCode } from "../lib/crypto";
 import { HttpError, unauthorized } from "../lib/errors";
 import { requireUser } from "../lib/auth";
 import { audit } from "../lib/audit";
+import { assertAnotherAdmin } from "../lib/admins";
 
 const OTP_WINDOW_MIN = 10;
 const OTP_MAX_PER_WINDOW = 5;
+const RECOVERY_CODES = 8;
 
 export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db, cfg, tokens, otp } = ctx;
@@ -18,12 +20,22 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   async function issueSession(userId: string, userAgent?: string, mfa = false) {
     const roles = (await db.userRole.findMany({ where: { userId } })).map((r) => r.role as Role);
     const refreshToken = randomToken();
-    await db.session.create({
+    const session = await db.session.create({
       data: { userId, refreshTokenHash: sha256(refreshToken), userAgent: userAgent?.slice(0, 200), mfaVerified: mfa, expiresAt: new Date(Date.now() + cfg.REFRESH_TOKEN_TTL_DAYS * 86400_000) },
     });
-    return { accessToken: await tokens.sign({ id: userId, roles, mfa }), refreshToken, roles };
+    return { accessToken: await tokens.sign({ id: userId, roles, mfa, sid: session.id }), refreshToken, roles };
   }
   ctx.issueSession = issueSession;
+
+  /** Replaces any earlier recovery codes. The plain codes are returned once and never stored. */
+  async function newRecoveryCodes(userId: string) {
+    const codes = Array.from({ length: RECOVERY_CODES }, recoveryCode);
+    await db.$transaction([
+      db.mfaRecoveryCode.deleteMany({ where: { userId } }),
+      db.mfaRecoveryCode.createMany({ data: codes.map((c) => ({ userId, codeHash: hashRecoveryCode(userId, c) })) }),
+    ]);
+    return codes;
+  }
 
   // Per-IP limits. Automated tests share one IP for every simulated user, so the IP limit is relaxed there only;
   // the per-phone limit below still applies everywhere.
@@ -54,7 +66,13 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     let mfa = false;
     if (user?.mfaEnabledAt && user.mfaSecret) {
       if (!mfaCode) throw new HttpError(401, "MFA_REQUIRED", "Enter the 6-digit code from your authenticator app");
-      if (!verifyTotp(openSecret(cfg.JWT_SECRET, user.mfaSecret), mfaCode)) {
+      const isTotp = /^\d{6}$/.test(mfaCode);
+      // Marking the recovery code used is atomic, so the same code cannot open two sessions.
+      const accepted = isTotp
+        ? verifyTotp(openSecret(cfg.JWT_SECRET, user.mfaSecret), mfaCode)
+        : (await db.mfaRecoveryCode.updateMany({ where: { userId: user.id, codeHash: hashRecoveryCode(user.id, mfaCode), usedAt: null }, data: { usedAt: new Date() } })).count === 1;
+      if (accepted && !isTotp) await audit(db, user.id, "MFA_RECOVERY_CODE_USED", "User", user.id);
+      if (!accepted) {
         await db.otpChallenge.update({ where: { id: ch.id }, data: { attempts: { increment: 1 } } });
         throw new HttpError(400, "MFA_INVALID", "The authenticator code is not correct");
       }
@@ -76,8 +94,15 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     const { refreshToken } = refreshSchema.parse(req.body);
     const s = await db.session.findUnique({ where: { refreshTokenHash: sha256(refreshToken) } });
     if (!s || s.revokedAt || s.expiresAt < new Date()) throw unauthorized("Session expired. Please sign in again.");
-    await db.session.update({ where: { id: s.id }, data: { revokedAt: new Date() } }); // rotate
-    return issueSession(s.userId, req.headers["user-agent"], s.mfaVerified);
+    // Rotate in place: the session keeps its id, and the old refresh token stops working. The hash in the filter makes reuse fail.
+    const next = randomToken(), now = new Date();
+    const rotated = await db.session.updateMany({
+      where: { id: s.id, refreshTokenHash: s.refreshTokenHash, revokedAt: null },
+      data: { refreshTokenHash: sha256(next), lastUsedAt: now, expiresAt: new Date(now.getTime() + cfg.REFRESH_TOKEN_TTL_DAYS * 86400_000) },
+    });
+    if (!rotated.count) throw unauthorized("Session expired. Please sign in again.");
+    const roles = (await db.userRole.findMany({ where: { userId: s.userId } })).map((r) => r.role as Role);
+    return { accessToken: await tokens.sign({ id: s.userId, roles, mfa: s.mfaVerified, sid: s.id }), refreshToken: next, roles };
   });
 
   app.post("/v1/auth/logout", async (req) => {
@@ -88,11 +113,11 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get("/v1/me", async (req) => {
     const u = requireUser(req);
-    const user = await db.user.findUniqueOrThrow({ where: { id: u.id }, include: { roles: true } });
+    const user = await db.user.findUniqueOrThrow({ where: { id: u.id }, include: { roles: true, _count: { select: { recoveryCodes: { where: { usedAt: null } } } } } });
     return {
       id: user.id, name: user.name, phone: user.phone, email: user.email, locale: user.locale,
       roles: u.roles, lockedStaffRoles: u.lockedStaffRoles ?? [],
-      mfa: { enabled: !!user.mfaEnabledAt, thisSession: !!u.mfa, requiredForStaff: cfg.STAFF_MFA_REQUIRED === "true" },
+      mfa: { enabled: !!user.mfaEnabledAt, thisSession: !!u.mfa, requiredForStaff: cfg.STAFF_MFA_REQUIRED === "true", recoveryCodesLeft: user._count.recoveryCodes },
     };
   });
 
@@ -124,8 +149,20 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       db.user.update({ where: { id: u.id }, data: { mfaEnabledAt: new Date() } }),
       db.session.updateMany({ where: { userId: u.id, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
+    const recoveryCodes = await newRecoveryCodes(u.id);
     await audit(db, u.id, "MFA_ENABLED", "User", u.id);
-    return { enabled: true, reLoginRequired: true };
+    return { enabled: true, reLoginRequired: true, recoveryCodes };
+  });
+
+  app.post("/v1/me/mfa/recovery-codes", { config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } }, async (req) => {
+    const u = requireUser(req);
+    const { code } = mfaCodeSchema.parse(req.body);
+    const user = await db.user.findUniqueOrThrow({ where: { id: u.id } });
+    if (!user.mfaEnabledAt || !user.mfaSecret) throw new HttpError(409, "MFA_OFF", "Two-step verification is not on");
+    if (!verifyTotp(openSecret(cfg.JWT_SECRET, user.mfaSecret), code)) throw new HttpError(400, "MFA_INVALID", "The authenticator code is not correct");
+    const recoveryCodes = await newRecoveryCodes(u.id);
+    await audit(db, u.id, "MFA_RECOVERY_CODES_RENEWED", "User", u.id);
+    return { recoveryCodes };
   });
 
   app.post("/v1/me/mfa/disable", { config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } }, async (req) => {
@@ -135,7 +172,10 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!user.mfaEnabledAt || !user.mfaSecret) throw new HttpError(409, "MFA_OFF", "Two-step verification is not on");
     if (cfg.STAFF_MFA_REQUIRED === "true" && user.roles.some((r) => STAFF_ROLES.includes(r.role as Role))) throw new HttpError(409, "MFA_REQUIRED_FOR_STAFF", "Staff accounts must keep two-step verification on");
     if (!verifyTotp(openSecret(cfg.JWT_SECRET, user.mfaSecret), code)) throw new HttpError(400, "MFA_INVALID", "The authenticator code is not correct");
-    await db.user.update({ where: { id: u.id }, data: { mfaEnabledAt: null, mfaSecret: null } });
+    await db.$transaction([
+      db.user.update({ where: { id: u.id }, data: { mfaEnabledAt: null, mfaSecret: null } }),
+      db.mfaRecoveryCode.deleteMany({ where: { userId: u.id } }),
+    ]);
     await audit(db, u.id, "MFA_DISABLED", "User", u.id);
     return { enabled: false };
   });
@@ -157,17 +197,20 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     const { confirm } = (req.body ?? {}) as { confirm?: string };
     if (confirm !== "DELETE") throw new HttpError(400, "CONFIRM_REQUIRED", 'Send {"confirm":"DELETE"} to delete your account');
     const now = new Date();
-    await db.$transaction([
-      db.listing.updateMany({ where: { ownerId: u.id, status: { notIn: ["ARCHIVED", "SOLD", "RENTED"] } }, data: { status: "ARCHIVED", closedAt: now, featuredUntil: null } }),
-      db.session.updateMany({ where: { userId: u.id, revokedAt: null }, data: { revokedAt: now } }),
-      db.pushToken.deleteMany({ where: { userId: u.id } }),
-      db.savedSearch.deleteMany({ where: { userId: u.id } }),
-      db.notificationPreference.deleteMany({ where: { userId: u.id } }),
-      db.notificationDelivery.deleteMany({ where: { userId: u.id, status: "PENDING" } }),
-      db.favourite.deleteMany({ where: { userId: u.id } }),
-      db.userRole.deleteMany({ where: { userId: u.id } }),
-      db.user.update({ where: { id: u.id }, data: { name: null, email: null, phone: `deleted:${u.id}`, mfaSecret: null, deletedAt: now } }),
-    ]);
+    await db.$transaction(async (tx) => {
+      if (await tx.userRole.findUnique({ where: { userId_role: { userId: u.id, role: "ADMIN" } } })) await assertAnotherAdmin(tx, u.id);
+      await tx.listing.updateMany({ where: { ownerId: u.id, status: { notIn: ["ARCHIVED", "SOLD", "RENTED"] } }, data: { status: "ARCHIVED", closedAt: now, featuredUntil: null } });
+      await tx.verificationRequest.updateMany({ where: { requesterId: u.id, openKey: { not: null } }, data: { status: "CANCELLED", openKey: null } });
+      await tx.session.updateMany({ where: { userId: u.id, revokedAt: null }, data: { revokedAt: now } });
+      await tx.pushToken.deleteMany({ where: { userId: u.id } });
+      await tx.savedSearch.deleteMany({ where: { userId: u.id } });
+      await tx.notificationPreference.deleteMany({ where: { userId: u.id } });
+      await tx.notificationDelivery.deleteMany({ where: { userId: u.id, status: "PENDING" } });
+      await tx.mfaRecoveryCode.deleteMany({ where: { userId: u.id } });
+      await tx.favourite.deleteMany({ where: { userId: u.id } });
+      await tx.userRole.deleteMany({ where: { userId: u.id } });
+      await tx.user.update({ where: { id: u.id }, data: { name: null, email: null, phone: `deleted:${u.id}`, mfaSecret: null, deletedAt: now } });
+    });
     await audit(db, u.id, "USER_DELETED_SELF", "User", u.id);
     return { deleted: true };
   });

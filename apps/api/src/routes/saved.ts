@@ -10,12 +10,13 @@ import { publicWhere } from "./public";
 
 const MAX_SAVED = 20;
 const saveSchema = z.object({ name: z.string().trim().min(2).max(80), query: z.record(z.string(), z.unknown()), alerts: z.boolean().default(true) });
-const include = { media: true, city: true, locality: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
+const include = { media: true, city: true, locality: true, propertyType: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
 
 /** Keep only fields the search understands, after validating them. */
 export function cleanQuery(raw: Record<string, unknown>) {
   const q = searchQuerySchema.parse(raw);
   const { page: _p, pageSize: _s, sort: _o, bbox: _b, ...rest } = q as Record<string, unknown>;
+  if (!rest.near) delete rest.radiusKm;
   return Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== "")) as Prisma.InputJsonObject;
 }
 

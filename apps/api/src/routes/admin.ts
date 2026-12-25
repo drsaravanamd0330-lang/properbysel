@@ -8,6 +8,7 @@ import { requireRole } from "../lib/auth";
 import { HttpError, notFound, conflict } from "../lib/errors";
 import { audit } from "../lib/audit";
 import { transition } from "./listings";
+import { assertAnotherAdmin } from "../lib/admins";
 
 const DAY = 86_400_000;
 const reportActionSchema = z.object({ action: z.enum(["START_REVIEW", "DISMISS", "TAKE_DOWN"]), note: z.string().trim().max(1000).optional() });
@@ -77,12 +78,13 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
     if (target.id === admin.id && !roles.includes("ADMIN")) throw conflict("You cannot remove your own admin role");
     const before = target.roles.map((r) => r.role);
     const wanted = [...new Set(roles)];
-    await db.$transaction([
-      db.userRole.deleteMany({ where: { userId: target.id, role: { notIn: wanted } } }),
-      ...wanted.filter((r) => !before.includes(r)).map((role) => db.userRole.create({ data: { userId: target.id, role } })),
+    await db.$transaction(async (tx) => {
+      if (before.includes("ADMIN") && !wanted.includes("ADMIN")) await assertAnotherAdmin(tx, target.id);
+      await tx.userRole.deleteMany({ where: { userId: target.id, role: { notIn: wanted } } });
+      await tx.userRole.createMany({ data: wanted.filter((r) => !before.includes(r)).map((role) => ({ userId: target.id, role, grantedBy: admin.id })) });
       // force a fresh login so new tokens carry the new roles
-      db.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date() } }),
-    ]);
+      await tx.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    });
     await audit(db, admin.id, "USER_ROLES_SET", "User", target.id, { before, after: wanted });
     return { id: target.id, roles: wanted };
   });
@@ -91,12 +93,13 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
     const admin = requireRole(req, "ADMIN");
     const body = blockSchema.parse(req.body);
     if (req.params.id === admin.id) throw conflict("You cannot block yourself");
-    const target = await db.user.findUnique({ where: { id: req.params.id } });
+    const target = await db.user.findUnique({ where: { id: req.params.id }, include: { roles: true } });
     if (!target) throw notFound("User");
-    await db.$transaction([
-      db.user.update({ where: { id: target.id }, data: { blockedAt: body.blocked ? new Date() : null } }),
-      ...(body.blocked ? [db.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date() } })] : []),
-    ]);
+    await db.$transaction(async (tx) => {
+      if (body.blocked && target.roles.some((r) => r.role === "ADMIN")) await assertAnotherAdmin(tx, target.id);
+      await tx.user.update({ where: { id: target.id }, data: { blockedAt: body.blocked ? new Date() : null } });
+      if (body.blocked) await tx.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    });
     await audit(db, admin.id, body.blocked ? "USER_BLOCKED" : "USER_UNBLOCKED", "User", target.id, { reason: body.reason });
     return { id: target.id, blocked: body.blocked };
   });

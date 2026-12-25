@@ -1,0 +1,21 @@
+﻿Role,Scope,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40
+Guest,public read,R,C,—,—,—,—,R,R,R,—,R,—,R,—,—,—,—,—,—,—,—,—,—,—,—,—,R,R,—,—,—,—,—,—,—,—,—,—,—,—
+Registered buyer,own account and enquiries,R,RW,RW,—,—,—,R,R,R,—,R,RW,R,RW,—,—,—,—,—,—,RW,RW,RW,—,—,RW,R,R,RW,—,—,RW,—,RW,RW,—,RW,—,—,OWN
+Property seller,own listings and leads,R,OWN,OWN,—,RW,—,R,R,R,—,R,OWN,R,—,RW,—,—,—,—,—,—,—,—,—,—,—,R,R,—,—,—,—,—,OWN,—,—,—,—,—,OWN
+Tenant,own account and rental enquiries,R,OWN,OWN,—,—,—,R,R,R,—,R,RW,R,—,—,RW,—,—,—,—,—,—,—,—,—,—,R,R,—,—,—,—,—,OWN,—,—,—,—,—,OWN
+Landlord,own rental listings,R,OWN,OWN,—,RW,—,R,R,R,—,R,OWN,R,—,—,—,RW,—,—,—,—,—,—,—,—,—,R,R,—,—,—,—,—,OWN,—,—,—,—,—,OWN
+Property owner,own listings and authorized documents,R,OWN,RW,—,RW,—,R,R,R,RW,R,OWN,R,—,RW,—,—,—,—,—,RW,RW,RW,RW,RW,—,R,R,RW,—,RW,—,RW,OWN,—,—,—,—,—,OWN
+Property investor,"own account, public market data",R,OWN,OWN,—,—,—,R,R,R,—,R,RW,R,RW,—,—,—,—,—,—,—,—,—,—,—,RW,R,R,—,—,—,—,—,OWN,—,—,—,—,—,OWN
+Real estate agent,assigned listings/leads in own organization,R,OWN,OWN,—,RW,—,R,R,R,RW,R,OWN,R,—,—,—,—,RW,—,—,RW,—,RW,—,—,—,R,R,—,—,RW,—,—,OWN,—,—,—,—,—,OWN
+Broker,assigned listings/leads in own organization,R,OWN,OWN,—,—,—,R,R,R,—,R,OWN,R,—,—,—,—,RW,—,—,—,—,—,—,—,—,R,R,—,—,—,—,—,OWN,—,—,—,—,—,OWN
+Agency manager,"own organization, assigned team",R,OWN,OWN,—,—,—,R,R,R,—,R,OWN,R,—,—,—,—,RW,—,—,RW,—,—,—,—,—,R,R,—,—,—,—,—,OWN,—,—,—,RW,—,OWN
+Builder,own organization projects,R,OWN,OWN,—,—,—,R,R,R,—,R,OWN,R,—,—,—,—,—,RW,RW,—,—,—,—,—,—,R,R,—,—,RW,—,—,OWN,—,—,—,RW,—,OWN
+Project developer,own organization projects,R,OWN,OWN,—,—,—,R,R,R,—,R,OWN,R,—,—,—,—,—,RW,RW,—,—,—,—,—,—,R,R,—,—,—,—,—,OWN,—,—,—,—,—,OWN
+Property manager,delegated properties,R,OWN,OWN,—,—,—,R,R,R,—,R,OWN,R,—,—,—,RW,—,—,—,—,—,—,—,—,—,R,R,—,—,—,—,—,OWN,—,—,—,—,—,OWN
+Property verification officer,assigned review evidence only,R,OWN,OWN,—,—,—,R,R,R,—,R,OWN,R,—,—,—,—,—,—,—,—,—,—,A,RW,—,R,R,—,A,—,—,—,OWN,—,—,—,—,—,OWN
+Legal service provider,explicitly consented request,R,OWN,OWN,—,—,—,R,R,R,—,R,OWN,R,—,—,—,—,—,—,—,—,—,—,—,RW,—,R,R,—,—,—,—,—,OWN,—,—,RW,—,—,OWN
+Finance and billing officer,authorized finance records,R,OWN,OWN,—,—,—,R,R,R,—,R,OWN,R,—,—,—,—,—,—,—,—,—,—,—,—,—,R,R,—,—,RW,RW,RW,OWN,—,—,—,RW,—,OWN
+Customer support executive,"assigned tickets, redacted records",R,OWN,OWN,—,—,—,R,R,R,—,R,OWN,R,—,—,—,—,—,—,—,—,RW,—,—,—,—,R,R,—,—,—,—,—,OWN,RW,—,—,—,—,RW
+Content manager,public editorial content,R,OWN,OWN,—,—,RW,R,R,R,—,R,OWN,R,—,—,—,—,—,—,—,—,—,—,—,—,—,R,R,—,—,—,—,RW,OWN,—,RW,—,—,—,OWN
+Administrator,delegated operational permissions,R,RW,OWN,A,—,A,R,R,R,RW,R,OWN,R,—,—,—,—,—,—,RW,—,—,—,A,—,—,R,R,—,A,—,—,—,RW,RW,RW,RW,RW,A,A
+Super administrator,security-sensitive platform operations with MFA and audit,R,OWN,OWN,A,—,—,R,R,R,—,R,OWN,R,—,—,—,—,—,—,—,—,—,—,—,—,—,R,R,—,—,—,—,—,OWN,—,—,—,—,A,A

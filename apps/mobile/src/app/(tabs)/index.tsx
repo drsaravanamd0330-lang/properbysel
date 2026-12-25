@@ -3,7 +3,7 @@ import { Alert, FlatList, RefreshControl, ScrollView, Text, TextInput, View } fr
 import { router, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
-import { CATEGORY_LABEL, PROPERTY_CATEGORIES } from "@pbs/domain";
+import { BUILT_IN_TYPES, typeLabel } from "@pbs/domain";
 import { ApiError, type City, type PublicListing } from "@pbs/api-client";
 import { api } from "@/lib/api";
 import { BRAND, C } from "@/lib/theme";
@@ -17,6 +17,7 @@ export default function Search() {
   const { me } = useAuth();
   const t = useT();
   const [cities, setCities] = useState<City[]>([]);
+  const [types, setTypes] = useState<{ code: string; label: string }[]>(BUILT_IN_TYPES);
   const [city, setCity] = useState(params.city ?? "chennai");
   const [tx, setTx] = useState<"RENT" | "SALE" | "">(params.transaction === "SALE" ? "SALE" : params.transaction === "" ? "" : "RENT");
   const [category, setCategory] = useState<string>(params.category ?? "");
@@ -31,7 +32,7 @@ export default function Search() {
     if (!me) { router.push("/login"); return; }
     const query: Record<string, unknown> = { city };
     if (tx) query.transaction = tx; if (category) query.category = category; if (q.trim()) query.q = q.trim();
-    const name = [tx === "SALE" ? "Buy" : tx === "RENT" ? "Rent" : "All", category ? CATEGORY_LABEL[category as keyof typeof CATEGORY_LABEL] : "", q.trim(), cities.find((c) => c.slug === city)?.name ?? city].filter(Boolean).join(" · ");
+    const name = [tx === "SALE" ? "Buy" : tx === "RENT" ? "Rent" : "All", category ? types.find((c) => c.code === category)?.label ?? typeLabel(category) : "", q.trim(), cities.find((c) => c.slug === city)?.name ?? city].filter(Boolean).join(" · ");
     try { await api.saved.create(name.slice(0, 80), query, true); Alert.alert(t("search.saved")); } catch (e) { Alert.alert(e instanceof ApiError ? e.message : "Could not save"); }
   }
   const [sort, setSort] = useState<string>("relevance");
@@ -42,6 +43,7 @@ export default function Search() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => { api.propertyTypes().then((r) => setTypes(r.items)).catch(() => undefined); }, []);
   useEffect(() => { api.geo.cities().then((r) => setCities(r.items)).catch(() => undefined); }, []);
   const load = useCallback(async (p = 1) => {
     setLoading(true); setError(null);
@@ -63,7 +65,7 @@ export default function Search() {
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         <Chip label="All types" selected={!category} onPress={() => setCategory("")} />
-        {PROPERTY_CATEGORIES.map((c) => <Chip key={c} label={CATEGORY_LABEL[c]} selected={category === c} onPress={() => setCategory(c)} />)}
+        {types.map((c) => <Chip key={c.code} label={c.label} selected={category === c.code} onPress={() => setCategory(c.code)} />)}
       </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{SORTS.map(([v, l]) => <Chip key={v} label={l} selected={sort === v} onPress={() => setSort(v)} />)}</ScrollView>
       <View style={[s.row, { justifyContent: "space-between" }]}>

@@ -5,11 +5,11 @@ import { useSearchParams } from "next/navigation";
 import type { PublicListing } from "@pbs/api-client";
 import { api } from "@/lib/client-api";
 import { readCompare, writeCompare } from "@/components/CompareButton";
-import { headlinePrice, areaLabel, categoryLabel, advertiserLabel, txLabel, fmtDate } from "@/lib/format";
+import { headlinePrice, areaLabel, advertiserLabel, txLabel, fmtDate } from "@/lib/format";
 
 const ROWS: [string, (l: PublicListing) => React.ReactNode][] = [
   ["Price", (l) => headlinePrice(l)],
-  ["Type", (l) => `${categoryLabel(l.category)} · ${txLabel(l.transaction)}`],
+  ["Type", (l) => `${l.categoryLabel} · ${txLabel(l.transaction)}`],
   ["Location", (l) => [l.locality?.name, l.city?.name].filter(Boolean).join(", ")],
   ["Area", (l) => areaLabel(l) ?? "—"],
   ["Bedrooms", (l) => l.bedrooms ?? "—"],

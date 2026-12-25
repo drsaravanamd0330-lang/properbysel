@@ -110,6 +110,14 @@ jobs:
         env:
           EXPO_NO_TELEMETRY: "1"
           EXPO_PUBLIC_API_URL: http://localhost:4000
+      - run: node e2e/mvp.e2e.mjs # before the features suite, which turns on two-step verification for the admin
+        env:
+          APP_URL: http://localhost:8081
+      - name: Restart the API (resets the per-IP OTP limit)
+        run: |
+          pkill -f "tsx src/server.ts" || true
+          (cd apps/api && nohup pnpm exec tsx src/server.ts > /tmp/api.log 2>&1 &)
+          wait-on -t 60000 http://localhost:4000/health
       - run: node e2e/features.e2e.mjs
       - if: failure()
         uses: actions/upload-artifact@v4

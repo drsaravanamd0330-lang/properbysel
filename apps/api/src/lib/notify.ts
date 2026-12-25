@@ -6,7 +6,7 @@ export interface NotifyInput { userId: string; type: string; title: string; body
 
 export const OPT_IN_CHANNELS: NotificationChannel[] = ["EMAIL", "SMS", "WHATSAPP"];
 /** Notification types that may go to opt-in external channels. Chat messages stay in-app and push to avoid noise and cost. */
-const EXTERNAL_TYPES = new Set(["NEW_ENQUIRY", "VISIT_REQUESTED", "VISIT_UPDATED", "LISTING_APPROVE", "LISTING_REQUEST_CHANGES", "LISTING_REJECT", "LISTING_EXPIRED", "LISTING_TAKEN_DOWN", "SAVED_SEARCH_MATCH", "TICKET_REPLY", "ORDER_PAID"]);
+const EXTERNAL_TYPES = new Set(["NEW_ENQUIRY", "VISIT_REQUESTED", "VISIT_UPDATED", "LISTING_APPROVE", "LISTING_REQUEST_CHANGES", "LISTING_REJECT", "LISTING_EXPIRED", "LISTING_TAKEN_DOWN", "VERIFICATION_UPDATED", "SAVED_SEARCH_MATCH", "TICKET_REPLY", "ORDER_PAID"]);
 
 /**
  * Creates the in-app notification and queues external deliveries for the channels the user opted in to.

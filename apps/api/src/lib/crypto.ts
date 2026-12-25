@@ -4,6 +4,11 @@ export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex"
 export const randomToken = (bytes = 32) => randomBytes(bytes).toString("base64url");
 export const sixDigitCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
 
+/** Ten characters from an alphabet without 0/O, 1/I/L or U, shown as ABCDE-FGHJK. About 49 bits. */
+const RECOVERY_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
+export const recoveryCode = () => Array.from({ length: 10 }, (_, i) => (i === 5 ? "-" : "") + RECOVERY_ALPHABET[randomInt(RECOVERY_ALPHABET.length)]).join("");
+export const hashRecoveryCode = (userId: string, code: string) => sha256(`recovery:${userId}:${code.replace(/-/g, "").toUpperCase()}`);
+
 export function safeEqual(a: string, b: string): boolean {
   const ab = Buffer.from(a), bb = Buffer.from(b);
   return ab.length === bb.length && timingSafeEqual(ab, bb);

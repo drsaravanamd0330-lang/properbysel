@@ -2,14 +2,14 @@ import { ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import type { PublicListing } from "@pbs/api-client";
 import { api } from "@/lib/api";
-import { headlinePrice, categoryLabel, advertiserLabel, areaLabel } from "@/lib/format";
+import { headlinePrice, advertiserLabel, areaLabel } from "@/lib/format";
 import { useLoad } from "@/components/useLoad";
 import { Button, ErrorBox, Loading, s } from "@/components/ui";
 import { C } from "@/lib/theme";
 
 const ROWS: [string, (l: PublicListing) => string][] = [
   ["Price", (l) => headlinePrice(l)],
-  ["Type", (l) => categoryLabel(l.category)],
+  ["Type", (l) => l.categoryLabel],
   ["Bedrooms", (l) => (l.bedrooms !== null ? String(l.bedrooms) : "—")],
   ["Area", (l) => areaLabel(l) ?? "—"],
   ["Furnishing", (l) => (l.furnishing ? l.furnishing.toLowerCase().replace("_", " ") : "—")],

@@ -32,6 +32,7 @@ Legend: 🌐 public · 👤 signed in · 🛡 moderator · 🎧 support · 🔑 
 | Method | Path | Who | Purpose |
 |---|---|---|---|
 | GET | /v1/cities, /v1/cities/:slug/localities | 🌐 | Geography |
+| GET | /v1/categories | 🌐 | Property types on offer with their extra questions and amenities |
 | GET | /v1/search | 🌐 | Filters: `city, locality, postcode, transaction, category[], minPrice, maxPrice` (rupees), `minArea, maxArea` (sq ft), `bedrooms[], furnishing, advertiserType, amenities[], bbox, q`; `sort=relevance|newest|price_asc|price_desc`, `page, pageSize`. Up to 3 sponsored results lead page 1 of relevance sort. |
 | GET | /v1/properties/:id | 🌐 | Public detail (approximate location only). 410 for closed listings |
 | GET | /v1/properties/:id/similar | 🌐 | Similar listings |
@@ -46,6 +47,10 @@ Legend: 🌐 public · 👤 signed in · 🛡 moderator · 🎧 support · 🔑 
 | GET / PATCH / DELETE | /v1/listings/:id | 👤 owner | Read, autosave, delete draft. Material edits to a live listing send it back to review |
 | POST | /v1/listings/:id/submit | 👤 owner | Submit for review (422 with field errors if incomplete) |
 | POST | /v1/listings/:id/actions | 👤 owner | `PAUSE, RESUME, MARK_SOLD, MARK_RENTED, ARCHIVE, RENEW` |
+| PUT | /v1/listings/:id/media/order | 👤 owner | `{ mediaIds }`: every current photo once, cover first. 409 if the photos changed meanwhile |
+| GET | /v1/listings/:id/verification | 👤 owner | Completed checks, requests and document names |
+| POST | /v1/listings/:id/verification-requests | 👤 owner | `{ kind: PROPERTY_VISITED|DOCUMENTS_REVIEWED, message? }`; one open request per kind |
+| POST / DELETE | /v1/verification-requests/:id[/reply] | 👤 owner | Reply `{ message }` when staff ask for more; DELETE cancels |
 | POST / DELETE | /v1/listings/:id/media[/:mediaId] | 👤 owner | Photo upload (multipart, JPEG/PNG/WebP, 10 MB) |
 | POST | /v1/listings/:id/documents | 👤 owner | Private document upload (PDF or image) |
 | GET | /v1/documents/:id/url | 👤 owner, 🛡 | 5-minute signed link; moderator access is audit-logged |
@@ -81,7 +86,10 @@ Legend: 🌐 public · 👤 signed in · 🛡 moderator · 🎧 support · 🔑 
 | Method | Path | Who | Purpose |
 |---|---|---|---|
 | GET | /v1/admin/listings, /v1/admin/listings/:id | 🛡 | Queue and review detail (automatic checks, documents, history, reports) |
-| POST | /v1/admin/listings/:id/decision | 🛡 | `{ decision: APPROVE|REQUEST_CHANGES|REJECT, note? }` |
+| POST | /v1/admin/listings/:id/decision | 🛡 | `{ decision: APPROVE|REQUEST_CHANGES|REJECT, note?, submittedAt? }`; 409 if `submittedAt` is no longer the latest submission |
+| GET | /v1/admin/verification-requests | 🛡 | Queue; `status` defaults to PENDING |
+| POST | /v1/admin/verification-requests/:id/decision | 🛡 | `{ decision: APPROVE|NEEDS_INFO|DECLINE, note }`; not on your own listing |
+| GET / POST / PATCH | /v1/admin/categories[/:code] | 🔑 | Property types. PATCH needs the `version` you loaded; saved questions can be switched off, not removed |
 | GET | /v1/admin/reports | 🛡 🎧 | Reports queue |
 | POST | /v1/admin/reports/:id/action | 🛡 | `{ action: START_REVIEW|DISMISS|TAKE_DOWN, note }` |
 | GET | /v1/admin/users | 🔑 🎧 | Search users (support sees masked phones) |
@@ -99,3 +107,17 @@ Legend: 🌐 public · 👤 signed in · 🛡 moderator · 🎧 support · 🔑 
 | POST / DELETE | /v1/admin/verifications[/:id] | 🛡 | `{ kind: IDENTITY_REVIEWED|PROPERTY_VISITED|DOCUMENTS_REVIEWED, userId? | listingId?, note }` |
 | GET | /v1/admin/exports/:kind | 🔑 | CSV for `listings`, `orders`, `tickets`; no phone numbers or addresses; audited |
 | GET | /health | 🌐 | Liveness and configured providers |
+
+## Account, sessions and privacy (December 2026)
+
+| Method and path | Who | Notes |
+|---|---|---|
+| `GET /v1/me/sessions` | Signed in | Open sessions with `current` marked |
+| `DELETE /v1/me/sessions/:id` | Signed in, own session | Works at once |
+| `POST /v1/me/sessions/revoke-others` | Signed in | Returns `{ revoked }` |
+| `POST /v1/me/mfa/recovery-codes` | Signed in, needs an authenticator `code` | Replaces all codes; shown once |
+| `GET /v1/me/export` | Signed in, 5 per hour | JSON copy of the person's own data |
+
+`POST /v1/me/mfa/enable` also returns `recoveryCodes`. `mfaCode` at sign-in accepts an authenticator code or a recovery code. Access tokens carry a session id and are refused once that session is closed or the account is blocked.
+
+`GET /v1/search` accepts `near=lat,lng` with `radiusKm` of 2, 5, 10 or 25 (default 5). `near` and `bbox` are matched against rounded locations (0.01 degree), never the exact one.

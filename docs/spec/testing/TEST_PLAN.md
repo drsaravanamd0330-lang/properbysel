@@ -1,0 +1,43 @@
+# Test plan (all implementation tests NOT RUN)
+Unit: money and units, filters, permissions, transitions; integration: DB, authorization, media, webhook; Playwright e2e: register > listing > review > search > enquiry; accessibility keyboard/contrast/reduced motion and 360/768/1440 widths; security IDOR, file upload, CSRF, rate limiting; restore drill. Targets LCP ≤2.5s, INP ≤200ms, CLS ≤0.1 measured on representative mobile.
+
+- T01: Navigation and deep links work; unpublished listings never appear | Negative: Published-only projection and SEO index rules | NOT RUN
+- T02: Expired OTP rejected; session revocation effective; admin MFA | Negative: Hash passwords; throttle OTP; generic auth errors | NOT RUN
+- T03: Only own profile editable; contact visibility defaults private | Negative: No raw identity docs in profile response | NOT RUN
+- T04: Unauthorized grants denied; last super admin protected | Negative: No self-escalation; organization and ownership checks | NOT RUN
+- T05: Draft survives reload; missing required fields blocked; unapproved listing private | Negative: Owner or authorized org only; moderation separation | NOT RUN
+- T06: Land hides bedroom fields; migration keeps prior listings valid | Negative: Admin-only taxonomy mutations | NOT RUN
+- T07: URL restores filters; price range and pagination deterministic | Negative: Public results exclude private/expired listings | NOT RUN
+- T08: Bounds query returns correct results; list sync; location permission optional | Negative: Coarse location for private homes; provider attribution | NOT RUN
+- T09: Price and area basis shown; unavailable listing explained; enquiry validates | Negative: Public fields whitelist; no private documents | NOT RUN
+- T10: Invalid files refused; pending files hidden; EXIF removed from public images | Negative: Signed upload; malware scanning; private originals | NOT RUN
+- T11: Keyboard exit and static fallback; tour lazy loaded | Negative: No unrestricted external embeds; rights confirmation | NOT RUN
+- T12: Duplicate save idempotent; user isolation; removed listing labeled | Negative: Personal lists private | NOT RUN
+- T13: Fifth item rejected; unknown values shown as unknown; incompatible area basis labeled | Negative: Public listing fields only; private comparison ownership | NOT RUN
+- T14: Own metrics reconcile; no invented recommendations | Negative: Only own activity; no private seller data | NOT RUN
+- T15: Counts match status; closed listing hidden from search | Negative: Owner/organization boundary; promotion cannot bypass approval | NOT RUN
+- T16: Rental context maintained; appointments show time zone | Negative: Access own enquiries only; no deposit custody | NOT RUN
+- T17: Occupied listing unavailable; lease details visible only to authorized parties | Negative: Lease/rent management deferred; minimize tenant data | NOT RUN
+- T18: Entitlements enforced; other agencies inaccessible | Negative: Assignment scoped to organization; contact consent | NOT RUN
+- T19: Unit totals reconcile; RERA status not inferred | Negative: Org boundaries; moderation before visibility | NOT RUN
+- T20: Units cannot belong to wrong project; public availability reflects updates | Negative: Do not expose buyer/reservation details | NOT RUN
+- T21: Only participants or assigned agent see lead; stages validated | Negative: Rate limit; no unsolicited contact; audit exports | NOT RUN
+- T22: Unauthorized websocket and attachment requests denied; block enforced | Negative: Participant checks per message; moderation access logged | NOT RUN
+- T23: Concurrent booking collision prevented; timezone explicit | Negative: Address revealed only after consent; reminders opt-in | NOT RUN
+- T24: Badge names exact verification scope; reasons/audit retained | Negative: No title guarantee; reviewer access restricted | NOT RUN
+- T25: Unauthorized download 403/404; short-lived link expires | Negative: No public bucket or permanent links; retention review | NOT RUN
+- T26: No estimate without adequate data; source and date shown | Negative: No certified valuation claim; avoid personal data | NOT RUN
+- T27: Zero-rate handled; invalid inputs rejected; rounding explained | Negative: No lender offer or approval guarantee | NOT RUN
+- T28: Zero investment rejected; gross/net formulas disclosed | Negative: No investment guarantee; explicit assumptions | NOT RUN
+- T29: No invented listings; rejects unsafe tool actions; human approves text | Negative: Minimize PII; prompt injection defense; limits | NOT RUN
+- T30: No automatic fraud label; reasons and false positives recorded | Negative: Restricted access; no data sent to AI without authority | NOT RUN
+- T31: Entitlements derived server-side; expiry enforced | Negative: No activation on browser callback alone | NOT RUN
+- T32: Duplicate webhook idempotent; amount/currency reconciled; failed checkout recoverable | Negative: No card storage; finance approval; exact minor units | NOT RUN
+- T33: Expired promotions removed; sponsored label always present | Negative: No bypass of listing review; no fake impressions | NOT RUN
+- T34: Opt-out honored; deduped messages; retry capped | Negative: Consent and verified channels; no unsolicited outreach | NOT RUN
+- T35: No fabricated reviews; abusive review can be reported | Negative: Avoid private details; transparent moderation | NOT RUN
+- T36: Draft not indexed; version history; safe rich text | Negative: Sanitize HTML; publication approval | NOT RUN
+- T37: No endorsement claims; quote consent recorded | Negative: Credential review; no unauthorized legal/financial advice | NOT RUN
+- T38: Totals reconcile; no cross-org data; empty range displayed | Negative: Minimize PII; audit exports | NOT RUN
+- T39: MFA required; sensitive mutations audited; fail closed | Negative: No unrestricted impersonation; break-glass approval | NOT RUN
+- T40: Tickets isolated; critical alerts escalate; deletion workflow tracked | Negative: Redact sensitive data; incident and restore runbook | NOT RUN

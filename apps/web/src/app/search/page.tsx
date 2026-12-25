@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CATEGORY_LABEL, PROPERTY_CATEGORIES, AMENITIES, ADVERTISER_LABEL, ADVERTISER_TYPES } from "@pbs/domain";
+import { AMENITIES, ADVERTISER_LABEL, ADVERTISER_TYPES, RADIUS_KM, typeLabel } from "@pbs/domain";
 import { SaveSearch } from "@/components/SaveSearch";
 import { ApiError, type SearchResult, type City } from "@pbs/api-client";
-import { publicApi, freshApi } from "@/lib/server-api";
+import { publicApi, freshApi, propertyTypes } from "@/lib/server-api";
 import { ListingCard } from "@/components/ListingCard";
 import { MapView } from "@/components/MapView";
-import { AMENITY_LABEL, categoryLabel } from "@/lib/format";
+import { NearMe } from "@/components/NearMe";
+import { AMENITY_LABEL } from "@/lib/format";
 
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -15,7 +16,8 @@ const many = (v: string | string[] | undefined) => (v === undefined ? [] : Array
 export async function generateMetadata({ searchParams }: { searchParams: Promise<SP> }): Promise<Metadata> {
   const sp = await searchParams;
   const tx = one(sp.transaction) === "SALE" ? "for sale" : one(sp.transaction) === "RENT" ? "for rent" : "";
-  const cat = one(sp.category) ? categoryLabel(one(sp.category)!) : "Properties";
+  const code = one(sp.category);
+  const cat = code ? (await propertyTypes()).find((c) => c.code === code)?.label ?? typeLabel(code) : "Properties";
   const city = one(sp.city) ? one(sp.city)!.replace(/^\w/, (c) => c.toUpperCase()) : "India";
   // Only the simple city/transaction/category pages are indexable; deeper filter combinations are noindex.
   const simple = Object.keys(sp).every((k) => ["city", "transaction", "category"].includes(k));
@@ -26,6 +28,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const query: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(sp)) if (k !== "view" && v !== undefined && v !== "") query[k] = v;
+  const types = await propertyTypes();
   let res: SearchResult | null = null, error: string | null = null, cities: City[] = [], localities: { name: string; slug: string }[] = [];
   try {
     [res, { items: cities }] = await Promise.all([freshApi.search(query), publicApi.geo.cities()]);
@@ -57,7 +60,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               <select id="f-loc" name="locality" defaultValue={one(sp.locality) ?? ""}><option value="">All localities</option>{localities.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}</select></div>}
             <div className="field"><label htmlFor="f-q">Keyword, landmark or PIN</label><input id="f-q" className="input" name="q" defaultValue={one(sp.q) ?? ""} /></div>
             <div className="field"><label htmlFor="f-cat">Property type</label>
-              <select id="f-cat" name="category" defaultValue={one(sp.category) ?? ""}><option value="">All types</option>{PROPERTY_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select></div>
+              <select id="f-cat" name="category" defaultValue={one(sp.category) ?? ""}><option value="">All types</option>{types.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div>
             <fieldset className="field" style={{ border: 0, padding: 0 }}><legend style={{ fontWeight: 600, fontSize: ".92rem" }}>{priceHint}</legend>
               <div className="grid-2"><input aria-label="Minimum" className="input" name="minPrice" inputMode="numeric" placeholder="Min" defaultValue={one(sp.minPrice) ?? ""} /><input aria-label="Maximum" className="input" name="maxPrice" inputMode="numeric" placeholder="Max" defaultValue={one(sp.maxPrice) ?? ""} /></div></fieldset>
             <div className="field"><label htmlFor="f-bed">Bedrooms</label>
@@ -72,6 +75,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               <fieldset className="field" style={{ border: 0, padding: 0 }}><legend style={{ fontWeight: 600, fontSize: ".92rem" }}>Amenities</legend>
                 {AMENITIES.slice(0, 10).map((a) => <label key={a} className="check"><input type="checkbox" name="amenities" value={a} defaultChecked={many(sp.amenities).includes(a)} />{AMENITY_LABEL(a)}</label>)}</fieldset>
             </details>
+            {["near", "radiusKm", "bbox", "view"].map((k) => one(sp[k]) && <input key={k} type="hidden" name={k} value={one(sp[k])} />)}
             <input type="hidden" name="sort" value={one(sp.sort) ?? "relevance"} />
             <div className="row" style={{ marginTop: 12 }}><button className="btn btn-primary">Apply</button><Link href="/search" className="btn btn-ghost">Clear</Link></div>
           </form>
@@ -89,10 +93,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               <Link href={link({ view: view === "map" ? undefined : "map" })} className="btn btn-sm btn-ghost">{view === "map" ? "List view" : "Map view"}</Link>
             </nav>
           </div>
+          <div className="row" style={{ marginBottom: 12, gap: 6 }}>
+            <NearMe active={!!one(sp.near)} />
+            {one(sp.near) && <>
+              {RADIUS_KM.map((r) => <Link key={r} href={link({ radiusKm: String(r), page: undefined })} className={`btn btn-sm ${(one(sp.radiusKm) ?? "5") === String(r) ? "btn-navy" : "btn-ghost"}`} aria-current={(one(sp.radiusKm) ?? "5") === String(r) ? "true" : undefined}>{r} km</Link>)}
+              <Link href={link({ near: undefined, radiusKm: undefined, page: undefined })} className="btn btn-sm btn-ghost">Clear location</Link>
+            </>}
+            {one(sp.bbox) && <Link href={link({ bbox: undefined, page: undefined })} className="btn btn-sm btn-ghost">Clear map area</Link>}
+          </div>
           {error && <div className="alert alert-error" role="alert">{error}</div>}
           {res && res.items.length === 0 && <div className="empty card"><h2>No properties match these filters</h2><p>Try removing a filter or searching a nearby locality.</p><Link href="/search" className="btn btn-ghost">Clear filters</Link></div>}
-          {res && res.items.length > 0 && (view === "map"
-            ? <div className="stack"><MapView items={res.items} /><p className="small muted">Map pins show approximate areas, not exact addresses.</p><div className="listing-grid">{res.items.map((l) => <ListingCard key={l.id} l={l} />)}</div></div>
+          {res && (view === "map" || res.items.length > 0) && (view === "map"
+            ? <div className="stack"><MapView items={res.items} bbox={one(sp.bbox)} near={one(sp.near)} /><p className="small muted">Map pins show approximate areas, not exact addresses.</p><div className="listing-grid">{res.items.map((l) => <ListingCard key={l.id} l={l} />)}</div></div>
             : <div className="listing-grid">{res.items.map((l) => <ListingCard key={l.id} l={l} />)}</div>)}
           {res && res.totalPages > 1 && (
             <nav className="pager" aria-label="Pagination">
