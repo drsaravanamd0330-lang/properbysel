@@ -53,9 +53,11 @@ export function actorFor(isOwner: boolean, roles: readonly Role[]): Actor | null
 
 /** Statuses an owner may edit freely (edits do not need re-review). */
 export const FREELY_EDITABLE: readonly ListingStatus[] = ["DRAFT", "CHANGES_REQUESTED", "REJECTED"];
+/** Statuses in which the owner can change photos. A photo added during review restarts it (see the media routes). */
+export const PHOTO_EDITABLE: readonly ListingStatus[] = [...FREELY_EDITABLE, "PENDING_REVIEW", "PUBLISHED", "PAUSED"];
 /** Statuses that accept new enquiries. */
 export const ENQUIRABLE: readonly ListingStatus[] = ["PUBLISHED"];
 /** Material fields: changing these on a live listing sends it back to review. */
-export const MATERIAL_FIELDS = ["category", "transaction", "localityId", "address", "pricePaise", "rentPaise", "leasePaise", "title", "description", "reraNumber", "agentReraNumber", "media"] as const;
+export const MATERIAL_FIELDS = ["category", "transaction", "localityId", "address", "pricePaise", "rentPaise", "leasePaise", "title", "description", "reraNumber", "agentReraNumber", "attributes", "media"] as const;
 
 export const LISTING_TTL_DAYS = 90;

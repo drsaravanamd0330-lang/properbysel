@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { idFromListingSlug, formatINR, CATEGORY_GROUP, type PropertyCategory } from "@pbs/domain";
+import { idFromListingSlug, formatINR } from "@pbs/domain";
 import { ApiError, type PublicListing } from "@pbs/api-client";
 import { publicApi, freshApi } from "@/lib/server-api";
 import { SITE_URL } from "@/lib/config";
-import { headlinePrice, categoryLabel, advertiserLabel, areaLabel, txLabel, fmtDate, AMENITY_LABEL, statusLabel } from "@/lib/format";
+import { headlinePrice, advertiserLabel, areaLabel, txLabel, fmtDate, AMENITY_LABEL, statusLabel } from "@/lib/format";
 import { ListingCard } from "@/components/ListingCard";
 import { EnquiryPanel } from "@/components/EnquiryPanel";
 import { CompareButton } from "@/components/CompareButton";
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const r = await load((await params).slug);
   if (r.kind !== "ok") return { title: "Property not available", robots: { index: false } };
   const l = r.l;
-  const desc = `${headlinePrice(l)} · ${categoryLabel(l.category)} ${txLabel(l.transaction).toLowerCase()} in ${l.locality?.name}, ${l.city?.name}. ${l.description?.slice(0, 120) ?? ""}`;
+  const desc = `${headlinePrice(l)} · ${l.categoryLabel} ${txLabel(l.transaction).toLowerCase()} in ${l.locality?.name}, ${l.city?.name}. ${l.description?.slice(0, 120) ?? ""}`;
   return {
     title: l.title ?? "Property", description: desc, alternates: { canonical: l.path },
     openGraph: { title: l.title ?? "", description: desc, url: l.path, images: l.media[0] ? [{ url: l.media[0].url, width: 1200, height: 800 }] : [] },
@@ -58,7 +58,8 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
   }
   const l = r.l;
   const similar = await publicApi.property.similar(l.id).catch(() => ({ items: [] as PublicListing[] }));
-  const group = l.category ? CATEGORY_GROUP[l.category as PropertyCategory] : null;
+  const group = l.categoryGroup;
+  const extras = l.extraDetails;
   const attrs = Object.entries(l.attributes ?? {}).filter(([k, v]) => ATTR_LABEL[k] && v !== null && v !== "" && v !== undefined);
 
   const jsonLd = {
@@ -87,7 +88,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
             {l.isSponsored && <span className="badge badge-sponsored">Sponsored</span>}
             {l.isDemo && <span className="badge badge-demo">Demo listing – sample data</span>}
             <span className="badge">{txLabel(l.transaction)}</span>
-            <span className="badge">{categoryLabel(l.category)}</span>
+            <span className="badge">{l.categoryLabel}</span>
             {l.verifications.map((v) => <span key={v} className="badge badge-ok">✓ {v}</span>)}
           </div>
           <h1>{l.title}</h1>
@@ -120,8 +121,9 @@ export default async function PropertyPage({ params }: { params: Promise<{ slug:
             </tbody></table>
           </section>
 
-          {attrs.length > 0 && <section className="card card-pad"><h2>{group === "LAND" ? "Land details" : group === "COMMERCIAL" ? "Commercial details" : "Property details"}</h2>
-            <div className="facts">{attrs.map(([k, v]) => <div key={k} className="fact"><span className="small muted">{ATTR_LABEL[k]}</span><b>{fmtAttr(v)}</b></div>)}</div></section>}
+          {attrs.length + extras.length > 0 && <section className="card card-pad"><h2>{group === "LAND" ? "Land details" : group === "COMMERCIAL" ? "Commercial details" : "Property details"}</h2>
+            <div className="facts">{attrs.map(([k, v]) => <div key={k} className="fact"><span className="small muted">{ATTR_LABEL[k]}</span><b>{fmtAttr(v)}</b></div>)}
+              {extras.map((d) => <div key={d.key} className="fact"><span className="small muted">{d.label}</span><b>{d.value}</b></div>)}</div></section>}
 
           {l.amenities.length > 0 && <section className="card card-pad"><h2>Amenities</h2><div className="row">{l.amenities.map((a) => <span key={a} className="badge">{AMENITY_LABEL(a)}</span>)}</div></section>}
 

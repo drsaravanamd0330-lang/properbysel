@@ -1,5 +1,5 @@
-import type { ListingStatus, PropertyCategory, TransactionType, AdvertiserType, LeadStage, AreaUnit } from "@pbs/domain";
-import type { ListingDraftInput } from "@pbs/validation";
+import type { ListingStatus, PropertyTypeDef, PropertyField, CategoryGroup, TransactionType, AdvertiserType, LeadStage, AreaUnit } from "@pbs/domain";
+import type { ListingDraftInput, PropertyFieldInput } from "@pbs/validation";
 
 export interface ApiErrorBody { code: string; message: string; details?: unknown }
 export class ApiError extends Error {
@@ -13,9 +13,9 @@ export class ApiError extends Error {
 
 export interface PublicListing {
   id: string; path: string; title: string | null; description: string | null; status: ListingStatus;
-  advertiserType: AdvertiserType | null; advertiserName: string | null; transaction: TransactionType | null; category: PropertyCategory | null;
+  advertiserType: AdvertiserType | null; advertiserName: string | null; transaction: TransactionType | null; category: string | null; categoryLabel: string; categoryGroup: CategoryGroup | null;
   city: { name: string; slug: string } | null; locality: { name: string; slug: string } | null; postcode: string | null; landmark: string | null;
-  approxLat: number | null; approxLng: number | null; attributes: Record<string, unknown>; amenities: string[];
+  approxLat: number | null; approxLng: number | null; attributes: Record<string, unknown>; extraDetails: { key: string; label: string; value: string }[]; amenities: string[];
   bedrooms: number | null; furnishing: string | null; areaSqft: number | null; areaValue: number | null; areaUnit: AreaUnit | null;
   pricePaise: number | null; rentPaise: number | null; leasePaise: number | null; depositPaise: number | null; maintenancePaise: number | null;
   negotiable: boolean; brokerageDisclosure: string | null; reraNumber: string | null; agentReraNumber: string | null; availableFrom: string | null; investmentSuitable: boolean; canShowPhone: boolean;
@@ -23,10 +23,18 @@ export interface PublicListing {
   publishedAt: string | null; updatedAt: string;
 }
 export interface OwnerListing extends PublicListing {
+  propertyType: PropertyTypeDef | null;
   address: string | null; lat: number | null; lng: number | null; cityId: string | null; localityId: string | null;
   showPhone: boolean; contactConsent: boolean; wizardStep: number; submittedAt: string | null; expiresAt: string | null; ownerId: string; createdAt: string;
   enquiryCount?: number; lastReview?: { decision: string; note: string | null; at: string } | null; notice?: string;
 }
+export type { PropertyTypeDef, PropertyField };
+export interface AdminPropertyType extends PropertyTypeDef { position: number; version: number; listingCount: number }
+export type RequestableCheck = "PROPERTY_VISITED" | "DOCUMENTS_REVIEWED";
+export type VerificationRequestStatus = "PENDING" | "NEEDS_INFO" | "APPROVED" | "DECLINED" | "CANCELLED";
+export interface VerificationRequestView { id: string; kind: RequestableCheck; status: VerificationRequestStatus; message: string | null; staffNote: string | null; createdAt: string; reviewedAt: string | null }
+export interface ListingVerification { title: string | null; status: ListingStatus; checks: { kind: string; createdAt: string }[]; requests: VerificationRequestView[]; documents: { id: string; label: string; createdAt: string }[] }
+export interface AdminVerificationRequest extends VerificationRequestView { requester: { id: string; name: string | null }; listing: { id: string; title: string | null; status: ListingStatus; locality: string | null; documentCount: number } }
 export interface Plan { code: string; name: string; description: string; kind: "FEATURED_LISTING" | "ADVERTISER_SUBSCRIPTION" | "MANUAL_SERVICE"; pricePaise: number; taxPaise: number; totalPaise: number; gstRateBps: number; durationDays: number; listingQuota: number | null }
 export type OrderStatus = "CREATED" | "PENDING" | "PAID" | "FAILED" | "REFUNDED" | "CANCELLED";
 export interface Order {
@@ -157,6 +165,7 @@ export function createClient(opts: ClientOptions) {
       cities: () => req<{ items: City[] }>("GET", "/v1/cities"),
       localities: (citySlug: string) => req<{ city: City; items: Locality[] }>("GET", `/v1/cities/${citySlug}/localities`),
     },
+    propertyTypes: () => req<{ items: PropertyTypeDef[] }>("GET", "/v1/categories"),
     search: (q: Record<string, unknown>) => req<SearchResult>("GET", `/v1/search${qs(q)}`),
     property: {
       get: (id: string) => req<PublicListing>("GET", `/v1/properties/${id}`),
@@ -175,6 +184,11 @@ export function createClient(opts: ClientOptions) {
       remove: (id: string) => req<{ ok: true }>("DELETE", `/v1/listings/${id}`),
       uploadPhoto: (id: string, form: FormData) => req<{ id: string; url: string }>("POST", `/v1/listings/${id}/media`, form),
       deletePhoto: (id: string, mediaId: string) => req<{ ok: true }>("DELETE", `/v1/listings/${id}/media/${mediaId}`),
+      orderPhotos: (id: string, mediaIds: string[]) => req<{ ok: true }>("PUT", `/v1/listings/${id}/media/order`, { mediaIds }),
+      verification: (id: string) => req<ListingVerification>("GET", `/v1/listings/${id}/verification`),
+      requestCheck: (id: string, kind: RequestableCheck, message?: string) => req<VerificationRequestView>("POST", `/v1/listings/${id}/verification-requests`, { kind, message }),
+      replyToCheck: (requestId: string, message: string) => req<VerificationRequestView>("POST", `/v1/verification-requests/${requestId}/reply`, { message }),
+      cancelCheck: (requestId: string) => req<{ ok: true }>("DELETE", `/v1/verification-requests/${requestId}`),
       uploadDocument: (id: string, form: FormData) => req<{ id: string; label: string }>("POST", `/v1/listings/${id}/documents`, form),
     },
     leads: {
@@ -219,8 +233,8 @@ export function createClient(opts: ClientOptions) {
       flags: () => req<{ items: { key: string; enabled: boolean }[] }>("GET", "/v1/admin/flags"),
       setFlag: (key: string, enabled: boolean) => req<{ key: string; enabled: boolean }>("PUT", `/v1/admin/flags/${key}`, { enabled }),
       queue: (status = "PENDING_REVIEW", page = 1) => req<{ items: (OwnerListing & { ownerPhone: string })[]; total: number; page: number }>("GET", `/v1/admin/listings${qs({ status, page })}`),
-      listing: (id: string) => req<OwnerListing & { verificationRecords: { id: string; kind: string; note: string | null; createdAt: string }[]; owner: { id: string; name: string | null; phone: string; memberSince: string; listingCount: number }; documents: { id: string; label: string; mimeType: string; bytes: number }[]; checks: { path: string; message: string }[]; reviews: { id: string; decision: string; note: string | null; createdAt: string; moderator: { name: string | null } }[]; reports: { id: string; reason: string; details: string | null; status: string; createdAt: string }[] }>("GET", `/v1/admin/listings/${id}`),
-      decide: (id: string, decision: "APPROVE" | "REQUEST_CHANGES" | "REJECT", note?: string) => req<{ status: ListingStatus }>("POST", `/v1/admin/listings/${id}/decision`, { decision, note }),
+      listing: (id: string) => req<OwnerListing & { verificationRequests: VerificationRequestView[]; verificationRecords: { id: string; kind: string; note: string | null; createdAt: string }[]; owner: { id: string; name: string | null; phone: string; memberSince: string; listingCount: number }; documents: { id: string; label: string; mimeType: string; bytes: number }[]; checks: { path: string; message: string }[]; reviews: { id: string; decision: string; note: string | null; createdAt: string; moderator: { name: string | null } }[]; reports: { id: string; reason: string; details: string | null; status: string; createdAt: string }[] }>("GET", `/v1/admin/listings/${id}`),
+      decide: (id: string, decision: "APPROVE" | "REQUEST_CHANGES" | "REJECT", note?: string, submittedAt?: string | null) => req<{ status: ListingStatus }>("POST", `/v1/admin/listings/${id}/decision`, { decision, note, submittedAt: submittedAt ?? undefined }),
       tickets: (f: { status?: string; category?: string; overdue?: string } = {}) => req<{ items: AdminTicket[] }>("GET", `/v1/admin/tickets${qs(f)}`),
       updateTicket: (id: string, b: { status?: TicketStatus; priority?: number; assigneeId?: string | null }) => req<{ id: string }>("PATCH", `/v1/admin/tickets/${id}`, b),
       cities: () => req<{ items: AdminCity[] }>("GET", "/v1/admin/cities"),
@@ -232,6 +246,11 @@ export function createClient(opts: ClientOptions) {
       templates: () => req<{ items: NotificationTemplate[]; providers: Record<Channel, string>; variables: string[] }>("GET", "/v1/admin/notification-templates"),
       setTemplate: (b: { type: string; channel: Channel; subject?: string | null; body: string; providerTemplateId?: string | null; isActive: boolean }) => req<NotificationTemplate>("PUT", "/v1/admin/notification-templates", b),
       deliveries: (f: { status?: string; channel?: string } = {}) => req<{ items: Delivery[]; last7d: { channel: Channel; status: string; count: number }[]; providers: Record<Channel, string> }>("GET", `/v1/admin/deliveries${qs(f)}`),
+      propertyTypes: () => req<{ items: AdminPropertyType[] }>("GET", "/v1/admin/categories"),
+      createPropertyType: (b: { label: string; group: CategoryGroup; amenities?: string[]; fields?: PropertyFieldInput[] }) => req<AdminPropertyType>("POST", "/v1/admin/categories", b),
+      updatePropertyType: (code: string, b: { version: number; label?: string; amenities?: string[]; fields?: PropertyFieldInput[]; isActive?: boolean; position?: number }) => req<AdminPropertyType>("PATCH", `/v1/admin/categories/${code}`, b),
+      verificationRequests: (status?: VerificationRequestStatus) => req<{ items: AdminVerificationRequest[] }>("GET", `/v1/admin/verification-requests${qs({ status })}`),
+      decideVerification: (id: string, decision: "APPROVE" | "NEEDS_INFO" | "DECLINE", note: string) => req<VerificationRequestView>("POST", `/v1/admin/verification-requests/${id}/decision`, { decision, note }),
       addVerification: (b: { kind: "IDENTITY_REVIEWED" | "PROPERTY_VISITED" | "DOCUMENTS_REVIEWED"; userId?: string; listingId?: string; note: string }) => req<{ id: string }>("POST", "/v1/admin/verifications", b),
       removeVerification: (id: string) => req<{ ok: true }>("DELETE", `/v1/admin/verifications/${id}`),
       documentUrl: (docId: string) => req<{ url: string; expiresInSeconds: number }>("GET", `/v1/documents/${docId}/url`),

@@ -37,12 +37,12 @@ export async function privacyRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get("/v1/me/export", { config: { rateLimit: { max: ctx.cfg.APP_ENV === "test" ? 100 : 5, timeWindow: "1 hour" } } }, async (req, reply) => {
     const u = requireUser(req);
     const mine = { userId: u.id };
-    const [user, consents, notificationPreferences, sessions, listings, documents, favourites, savedSearches, enquiries, messages, visits, orders, tickets, reports, notifications] = await Promise.all([
+    const [user, consents, notificationPreferences, sessions, listings, documents, favourites, savedSearches, enquiries, messages, visits, orders, tickets, reports, notifications, verificationRequests] = await Promise.all([
       db.user.findUniqueOrThrow({ where: { id: u.id }, include: { roles: { select: { role: true, grantedAt: true } } } }),
       db.consent.findMany({ where: mine, select: { purpose: true, granted: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
       db.notificationPreference.findMany({ where: mine, select: { channel: true, enabled: true, updatedAt: true } }),
       db.session.findMany({ where: mine, select: { userAgent: true, createdAt: true, lastUsedAt: true, revokedAt: true } }),
-      db.listing.findMany({ where: { ownerId: u.id }, include: { media: true, city: true, locality: true, reviews: { select: { decision: true, note: true, createdAt: true } } } }),
+      db.listing.findMany({ where: { ownerId: u.id }, include: { media: true, city: true, locality: true, propertyType: true, reviews: { select: { decision: true, note: true, createdAt: true } } } }),
       db.privateDocument.findMany({ where: { ownerId: u.id }, select: { label: true, listingId: true, mimeType: true, bytes: true, createdAt: true } }),
       db.favourite.findMany({ where: mine, select: { listingId: true, createdAt: true } }),
       db.savedSearch.findMany({ where: mine, select: { name: true, query: true, alerts: true, createdAt: true } }),
@@ -53,6 +53,7 @@ export async function privacyRoutes(app: FastifyInstance, ctx: AppContext) {
       db.supportTicket.findMany({ where: { requesterId: u.id }, select: { number: true, category: true, subject: true, status: true, createdAt: true, messages: { where: { internal: false }, select: { authorId: true, body: true, createdAt: true }, orderBy: { createdAt: "asc" } } } }),
       db.report.findMany({ where: { reporterId: u.id }, select: { listingId: true, reason: true, details: true, status: true, createdAt: true } }),
       db.notification.findMany({ where: mine, select: { type: true, title: true, body: true, createdAt: true, readAt: true } }),
+      db.verificationRequest.findMany({ where: { requesterId: u.id }, select: { listingId: true, kind: true, status: true, message: true, staffNote: true, createdAt: true, reviewedAt: true } }),
     ]);
     await audit(db, u.id, "USER_DATA_EXPORTED", "User", u.id);
     reply.header("content-disposition", 'attachment; filename="properbysel-my-data.json"').header("cache-control", "no-store");
@@ -63,7 +64,7 @@ export async function privacyRoutes(app: FastifyInstance, ctx: AppContext) {
       listings: listings.map((l) => ({ ...ownerListing(l), moderation: l.reviews })),
       documents, favourites, savedSearches, enquiriesSent: enquiries, messagesSent: messages, visitsRequested: visits, orders,
       supportTickets: tickets.map((t) => ({ ...t, messages: t.messages.map((m) => ({ from: m.authorId === u.id ? "you" : "support", body: m.body, createdAt: m.createdAt })) })),
-      reportsMade: reports, notifications,
+      reportsMade: reports, notifications, verificationRequests,
     };
   });
 }

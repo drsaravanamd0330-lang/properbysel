@@ -200,6 +200,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     await db.$transaction(async (tx) => {
       if (await tx.userRole.findUnique({ where: { userId_role: { userId: u.id, role: "ADMIN" } } })) await assertAnotherAdmin(tx, u.id);
       await tx.listing.updateMany({ where: { ownerId: u.id, status: { notIn: ["ARCHIVED", "SOLD", "RENTED"] } }, data: { status: "ARCHIVED", closedAt: now, featuredUntil: null } });
+      await tx.verificationRequest.updateMany({ where: { requesterId: u.id, openKey: { not: null } }, data: { status: "CANCELLED", openKey: null } });
       await tx.session.updateMany({ where: { userId: u.id, revokedAt: null }, data: { revokedAt: now } });
       await tx.pushToken.deleteMany({ where: { userId: u.id } });
       await tx.savedSearch.deleteMany({ where: { userId: u.id } });

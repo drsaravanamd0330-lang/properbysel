@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CATEGORY_LABEL, PROPERTY_CATEGORIES, AMENITIES, ADVERTISER_LABEL, ADVERTISER_TYPES, RADIUS_KM } from "@pbs/domain";
+import { AMENITIES, ADVERTISER_LABEL, ADVERTISER_TYPES, RADIUS_KM, typeLabel } from "@pbs/domain";
 import { SaveSearch } from "@/components/SaveSearch";
 import { ApiError, type SearchResult, type City } from "@pbs/api-client";
-import { publicApi, freshApi } from "@/lib/server-api";
+import { publicApi, freshApi, propertyTypes } from "@/lib/server-api";
 import { ListingCard } from "@/components/ListingCard";
 import { MapView } from "@/components/MapView";
 import { NearMe } from "@/components/NearMe";
-import { AMENITY_LABEL, categoryLabel } from "@/lib/format";
+import { AMENITY_LABEL } from "@/lib/format";
 
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -16,7 +16,8 @@ const many = (v: string | string[] | undefined) => (v === undefined ? [] : Array
 export async function generateMetadata({ searchParams }: { searchParams: Promise<SP> }): Promise<Metadata> {
   const sp = await searchParams;
   const tx = one(sp.transaction) === "SALE" ? "for sale" : one(sp.transaction) === "RENT" ? "for rent" : "";
-  const cat = one(sp.category) ? categoryLabel(one(sp.category)!) : "Properties";
+  const code = one(sp.category);
+  const cat = code ? (await propertyTypes()).find((c) => c.code === code)?.label ?? typeLabel(code) : "Properties";
   const city = one(sp.city) ? one(sp.city)!.replace(/^\w/, (c) => c.toUpperCase()) : "India";
   // Only the simple city/transaction/category pages are indexable; deeper filter combinations are noindex.
   const simple = Object.keys(sp).every((k) => ["city", "transaction", "category"].includes(k));
@@ -27,6 +28,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const query: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(sp)) if (k !== "view" && v !== undefined && v !== "") query[k] = v;
+  const types = await propertyTypes();
   let res: SearchResult | null = null, error: string | null = null, cities: City[] = [], localities: { name: string; slug: string }[] = [];
   try {
     [res, { items: cities }] = await Promise.all([freshApi.search(query), publicApi.geo.cities()]);
@@ -58,7 +60,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               <select id="f-loc" name="locality" defaultValue={one(sp.locality) ?? ""}><option value="">All localities</option>{localities.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}</select></div>}
             <div className="field"><label htmlFor="f-q">Keyword, landmark or PIN</label><input id="f-q" className="input" name="q" defaultValue={one(sp.q) ?? ""} /></div>
             <div className="field"><label htmlFor="f-cat">Property type</label>
-              <select id="f-cat" name="category" defaultValue={one(sp.category) ?? ""}><option value="">All types</option>{PROPERTY_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}</select></div>
+              <select id="f-cat" name="category" defaultValue={one(sp.category) ?? ""}><option value="">All types</option>{types.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div>
             <fieldset className="field" style={{ border: 0, padding: 0 }}><legend style={{ fontWeight: 600, fontSize: ".92rem" }}>{priceHint}</legend>
               <div className="grid-2"><input aria-label="Minimum" className="input" name="minPrice" inputMode="numeric" placeholder="Min" defaultValue={one(sp.minPrice) ?? ""} /><input aria-label="Maximum" className="input" name="maxPrice" inputMode="numeric" placeholder="Max" defaultValue={one(sp.maxPrice) ?? ""} /></div></fieldset>
             <div className="field"><label htmlFor="f-bed">Bedrooms</label>

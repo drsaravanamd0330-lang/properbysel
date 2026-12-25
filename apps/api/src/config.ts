@@ -52,7 +52,8 @@ export class UnsafeConfigError extends Error {}
 
 /** Loads config and refuses unsafe combinations. Development substitutes can never run in production. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const c = envSchema.parse(env);
+  // A blank line such as "STAFF_MFA_REQUIRED=" in .env means "use the default".
+  const c = envSchema.parse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== "")));
   c.STAFF_MFA_REQUIRED ??= ["development", "test"].includes(c.APP_ENV) ? "false" : "true";
   if (c.APP_ENV === "production") {
     if (c.OTP_PROVIDER === "dev") throw new UnsafeConfigError("OTP_PROVIDER=dev is not allowed when APP_ENV=production");

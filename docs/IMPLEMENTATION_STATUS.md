@@ -114,6 +114,18 @@ The pack is in `docs/spec/`, its agents and skills in `.claude/`, and the module
 | Installable website (PWA) and offline page | Tested | Only a static offline page and the logo are cached. |
 | Pack brand palette and fonts, phone navigation bar, light motion | Implemented | Web and mobile colours; fonts self-hosted, web only. Dark theme not built. |
 
+## Phase 7: remaining MVP modules (25 December 2026)
+
+| Area | Status | Notes |
+|---|---|---|
+| Photo order and cover photo | Tested | Web: arrows, drag and drop, "Cover" button. Mobile: arrows. A new order on a live listing needs no new review; new photos still do. |
+| Photos added during review | Tested | A moderator who opened the listing earlier must look again before deciding. Photos of closed or expired listings can no longer be changed. |
+| Owner verification requests | Tested | Property visit or document review, staff queue, more-information replies, cancel, notifications. Staff cannot check their own listing. Web only. |
+| Checks lapse when the property changes | Tested | Changing the address, locality, PIN code, map position or type removes earlier visit and document checks. |
+| Property types managed by admins | Tested | Extra questions (text, number, yes/no, list), amenities, show or hide, conflict check when two admins edit, audit log. The migration keeps every listing's type. |
+| Property details need review on live listings | Tested | Changing details such as area or extra answers on a live listing now goes back to review; before, it did not. |
+| Blank lines in `.env` | Tested | **Fix.** The sample `.env` had a blank `STAFF_MFA_REQUIRED`, which stopped the API from starting. Blank now means the default. |
+
 ## Not started yet
 
 CAPTCHA before OTP; push receipt checking (Expo receipts) and email bounce handling; full Tamil/Hindi coverage and review; Twilio adapter; native Android/iOS builds (need Expo/EAS and Apple accounts).

@@ -9,11 +9,11 @@ Updated 2026-12-25. Compares `docs/spec/concept-maps/` with this repository. **B
 | 3 | Profile management | MVP | Built | Profile, language, devices, data download, deletion |
 | 4 | Role and permission management | MVP | Partial | 7 fixed roles, not 20; no role editor. Last admin protected |
 | 5 | Property posting | MVP | Built | 8 steps cover the pack's 14 milestones |
-| 6 | Property classification | MVP | Partial | 9 categories fixed in code; admin cannot add categories or fields |
+| 6 | Property classification | MVP | Built | Admins add types, extra questions and amenity choices. The three groups (homes, land, commercial) and their standard questions stay in code. Names are English only |
 | 7 | Advanced search | MVP | Built | Sorting by size, distance and popularity not built |
 | 8 | Interactive map | MVP | Built | Web only; no PostGIS |
 | 9 | Property detail | MVP | Built | |
-| 10 | Media management | MVP | Partial | Photos only. No reordering control or malware scan |
+| 10 | Media management | MVP | Partial | Upload, order and remove photos. No video or malware scan (needs a scanning service) |
 | 11 | Virtual tours | III | Not started | |
 | 12 | Saved properties | MVP | Built | No collections |
 | 13 | Property comparison | III | Built | |
@@ -27,7 +27,7 @@ Updated 2026-12-25. Compares `docs/spec/concept-maps/` with this repository. **B
 | 21 | Lead and enquiry management | MVP | Built | |
 | 22 | Real-time messaging | III | Partial | Messaging and blocking work; not live-updating |
 | 23 | Property visit scheduling | III | Partial | Requests work; no availability slots |
-| 24 | Property verification | MVP | Partial | Staff record scoped checks; no owner request queue |
+| 24 | Property verification | MVP | Built | Owners request a visit or document review; staff queue. Identity checks are recorded by staff only |
 | 25 | Property documents | III | Partial | Private upload and short links; no consent-based sharing |
 | 26 | Property valuation | III | Not started | |
 | 27 | Home loan calculator | III | Partial | EMI works; no amortisation table |
@@ -47,7 +47,6 @@ Updated 2026-12-25. Compares `docs/spec/concept-maps/` with this repository. **B
 
 ## Suggested order
 
-1. Finish the MVP partials: photo reordering, owner verification requests, category editor.
-2. New projects with unit types and availability (19, 20), the largest gap against NoBroker and 99acres.
-3. Agency teams and lead assignment (18), then content management (36).
-4. Phase III modules, each with its own cost approval as the pack requires.
+1. New projects with unit types and availability (19, 20), the largest gap against NoBroker and 99acres.
+2. Agency teams and lead assignment (18), then content management (36).
+3. Phase III modules, each with its own cost approval as the pack requires.

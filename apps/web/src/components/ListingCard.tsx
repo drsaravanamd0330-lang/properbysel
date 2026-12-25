@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { PublicListing } from "@pbs/api-client";
-import { headlinePrice, categoryLabel, advertiserLabel, areaLabel, txLabel } from "@/lib/format";
+import { headlinePrice, advertiserLabel, areaLabel, txLabel } from "@/lib/format";
 
 export function ListingCard({ l }: { l: PublicListing }) {
   const img = l.media[0];
@@ -16,7 +16,7 @@ export function ListingCard({ l }: { l: PublicListing }) {
         </div>
         <div className="price">{headlinePrice(l)}</div>
         <div className="title">{l.title}</div>
-        <div className="small muted">{beds}{categoryLabel(l.category)}{areaLabel(l) ? ` · ${areaLabel(l)}` : ""}</div>
+        <div className="small muted">{beds}{l.categoryLabel}{areaLabel(l) ? ` · ${areaLabel(l)}` : ""}</div>
         <div className="small muted">{[l.locality?.name, l.city?.name].filter(Boolean).join(", ")}</div>
         <div className="small"><span className="muted">Posted by</span> {advertiserLabel(l.advertiserType)}</div>
       </div>

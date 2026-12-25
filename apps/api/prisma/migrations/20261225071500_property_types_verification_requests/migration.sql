@@ -1,0 +1,57 @@
+-- Property types move from a fixed enum to a table administrators can edit. Existing listings keep their value.
+CREATE TYPE "CategoryGroup" AS ENUM ('RESIDENTIAL', 'LAND', 'COMMERCIAL');
+
+CREATE TABLE "PropertyType" (
+    "code" TEXT NOT NULL,
+    "label" TEXT NOT NULL,
+    "group" "CategoryGroup" NOT NULL,
+    "amenities" TEXT[],
+    "fields" JSONB NOT NULL DEFAULT '[]',
+    "isActive" BOOLEAN NOT NULL DEFAULT false,
+    "position" INTEGER NOT NULL DEFAULT 0,
+    "version" INTEGER NOT NULL DEFAULT 1,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "PropertyType_pkey" PRIMARY KEY ("code")
+);
+
+INSERT INTO "PropertyType" ("code", "label", "group", "amenities", "isActive", "position", "updatedAt") VALUES
+    ('APARTMENT', 'Apartment / Flat', 'RESIDENTIAL', ARRAY['LIFT','POWER_BACKUP','SECURITY','CCTV','GYM','SWIMMING_POOL','CLUBHOUSE','PLAY_AREA','GATED_COMMUNITY','RAINWATER_HARVESTING','BOREWELL','METRO_WATER','CAR_PARKING','VISITOR_PARKING','INTERCOM','GAS_PIPELINE'], true, 10, CURRENT_TIMESTAMP),
+    ('INDEPENDENT_HOUSE', 'Independent house', 'RESIDENTIAL', ARRAY['LIFT','POWER_BACKUP','SECURITY','CCTV','GYM','SWIMMING_POOL','CLUBHOUSE','PLAY_AREA','GATED_COMMUNITY','RAINWATER_HARVESTING','BOREWELL','METRO_WATER','CAR_PARKING','VISITOR_PARKING','INTERCOM','GAS_PIPELINE'], true, 20, CURRENT_TIMESTAMP),
+    ('VILLA', 'Villa', 'RESIDENTIAL', ARRAY['LIFT','POWER_BACKUP','SECURITY','CCTV','GYM','SWIMMING_POOL','CLUBHOUSE','PLAY_AREA','GATED_COMMUNITY','RAINWATER_HARVESTING','BOREWELL','METRO_WATER','CAR_PARKING','VISITOR_PARKING','INTERCOM','GAS_PIPELINE'], true, 30, CURRENT_TIMESTAMP),
+    ('RESIDENTIAL_PLOT', 'Residential plot', 'LAND', ARRAY[]::TEXT[], true, 40, CURRENT_TIMESTAMP),
+    ('AGRICULTURAL_LAND', 'Agricultural land / Farmland', 'LAND', ARRAY[]::TEXT[], true, 50, CURRENT_TIMESTAMP),
+    ('COMMERCIAL_OFFICE', 'Office space', 'COMMERCIAL', ARRAY['LIFT','POWER_BACKUP','SECURITY','CCTV','GYM','SWIMMING_POOL','CLUBHOUSE','PLAY_AREA','GATED_COMMUNITY','RAINWATER_HARVESTING','BOREWELL','METRO_WATER','CAR_PARKING','VISITOR_PARKING','INTERCOM','GAS_PIPELINE'], true, 60, CURRENT_TIMESTAMP),
+    ('SHOP', 'Shop / Showroom', 'COMMERCIAL', ARRAY['LIFT','POWER_BACKUP','SECURITY','CCTV','GYM','SWIMMING_POOL','CLUBHOUSE','PLAY_AREA','GATED_COMMUNITY','RAINWATER_HARVESTING','BOREWELL','METRO_WATER','CAR_PARKING','VISITOR_PARKING','INTERCOM','GAS_PIPELINE'], true, 70, CURRENT_TIMESTAMP),
+    ('WAREHOUSE', 'Warehouse / Godown', 'COMMERCIAL', ARRAY['LIFT','POWER_BACKUP','SECURITY','CCTV','GYM','SWIMMING_POOL','CLUBHOUSE','PLAY_AREA','GATED_COMMUNITY','RAINWATER_HARVESTING','BOREWELL','METRO_WATER','CAR_PARKING','VISITOR_PARKING','INTERCOM','GAS_PIPELINE'], true, 80, CURRENT_TIMESTAMP),
+    ('INDUSTRIAL', 'Industrial land / Building', 'COMMERCIAL', ARRAY['LIFT','POWER_BACKUP','SECURITY','CCTV','GYM','SWIMMING_POOL','CLUBHOUSE','PLAY_AREA','GATED_COMMUNITY','RAINWATER_HARVESTING','BOREWELL','METRO_WATER','CAR_PARKING','VISITOR_PARKING','INTERCOM','GAS_PIPELINE'], true, 90, CURRENT_TIMESTAMP);
+
+ALTER TABLE "Listing" ALTER COLUMN "category" TYPE TEXT USING "category"::text;
+DROP TYPE "PropertyCategory";
+ALTER TABLE "Listing" ADD CONSTRAINT "Listing_category_fkey" FOREIGN KEY ("category") REFERENCES "PropertyType"("code") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Owners ask staff for a check; approval creates the Verification.
+CREATE TYPE "VerificationRequestStatus" AS ENUM ('PENDING', 'NEEDS_INFO', 'APPROVED', 'DECLINED', 'CANCELLED');
+
+CREATE TABLE "VerificationRequest" (
+    "id" TEXT NOT NULL,
+    "listingId" TEXT NOT NULL,
+    "requesterId" TEXT NOT NULL,
+    "kind" "VerificationKind" NOT NULL,
+    "status" "VerificationRequestStatus" NOT NULL DEFAULT 'PENDING',
+    "openKey" TEXT,
+    "message" TEXT,
+    "staffNote" TEXT,
+    "reviewedBy" TEXT,
+    "reviewedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "VerificationRequest_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX "VerificationRequest_openKey_key" ON "VerificationRequest"("openKey");
+CREATE INDEX "VerificationRequest_status_createdAt_idx" ON "VerificationRequest"("status", "createdAt");
+CREATE INDEX "VerificationRequest_listingId_idx" ON "VerificationRequest"("listingId");
+ALTER TABLE "VerificationRequest" ADD CONSTRAINT "VerificationRequest_listingId_fkey" FOREIGN KEY ("listingId") REFERENCES "Listing"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "VerificationRequest" ADD CONSTRAINT "VerificationRequest_requesterId_fkey" FOREIGN KEY ("requesterId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -132,7 +132,10 @@ textarea { min-height: 110px; resize: vertical; }
 .wizard-steps .done::after { content: " ✓"; color: var(--emerald-600); }
 .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .photo-grid figure { margin: 0; position: relative; } .photo-grid img { aspect-ratio: 3/2; object-fit: cover; border-radius: 8px; }
-.photo-grid button { position: absolute; top: 6px; right: 6px; }
+ul.photo-grid { list-style: none; margin: 0; padding: 0; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.photo-grid li { position: relative; border-radius: 10px; } .photo-grid li[draggable="true"] { cursor: grab; } .photo-grid li.drop { outline: 3px solid var(--emerald-600); outline-offset: 2px; }
+.photo-grid .remove { position: absolute; top: 6px; right: 6px; } .photo-grid .cover { position: absolute; top: 6px; left: 6px; }
+.photo-move { gap: 6px; margin-top: 6px; } .photo-move .btn[aria-disabled="true"] { opacity: .4; cursor: default; }
 
 /* Dashboard */
 .dash { display: grid; grid-template-columns: 220px 1fr; gap: 20px; padding: 20px 0 48px; }

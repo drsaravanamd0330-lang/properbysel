@@ -24,6 +24,8 @@ import { createPaymentProvider, type PaymentProvider } from "./lib/payments";
 import { createChannels, type Channels } from "./lib/channels";
 import { opsRoutes } from "./routes/ops";
 import { privacyRoutes } from "./routes/privacy";
+import { propertyTypeRoutes } from "./routes/property-types";
+import { verificationRoutes } from "./routes/verification";
 
 export interface BuildOptions { cfg?: Config; db: PrismaClient; otp?: OtpSender; storage?: Storage; payments?: PaymentProvider; channels?: Channels; logger?: boolean }
 
@@ -79,5 +81,7 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
   await savedRoutes(app, ctx);
   await opsRoutes(app, ctx);
   await privacyRoutes(app, ctx);
+  await propertyTypeRoutes(app, ctx);
+  await verificationRoutes(app, ctx);
   return { app, ctx };
 }

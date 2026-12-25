@@ -4,7 +4,7 @@ import { z } from "zod";
 import { STAFF_ROLES, slugify } from "@pbs/domain";
 import type { AppContext } from "../context";
 import { requireUser, requireRole, isStaff } from "../lib/auth";
-import { HttpError, notFound, conflict } from "../lib/errors";
+import { HttpError, notFound, conflict, forbidden } from "../lib/errors";
 import { audit } from "../lib/audit";
 import { notify } from "../lib/notify";
 
@@ -276,11 +276,16 @@ export async function opsRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post("/v1/admin/verifications", async (req, reply) => {
     const u = requireRole(req, "MODERATOR", "ADMIN");
     const b = verificationSchema.parse(req.body);
-    if (b.listingId && !(await db.listing.findUnique({ where: { id: b.listingId } }))) throw notFound("Listing");
+    const listing = b.listingId ? await db.listing.findUnique({ where: { id: b.listingId } }) : null;
+    if (b.listingId && !listing) throw notFound("Listing");
+    if ((listing?.ownerId ?? b.userId) === u.id) throw forbidden("Another member of staff must check your own listing or account");
     if (b.userId && !(await db.user.findUnique({ where: { id: b.userId } }))) throw notFound("User");
+    const openKey = b.listingId ? `${b.listingId}:${b.kind}` : null;
     const dup = await db.verification.findFirst({ where: { kind: b.kind, userId: b.userId ?? null, listingId: b.listingId ?? null } });
     if (dup) throw conflict("That check is already recorded");
     const v = await db.verification.create({ data: { kind: b.kind, userId: b.userId ?? null, listingId: b.listingId ?? null, reviewedBy: u.id, note: b.note } });
+    // Recording a check directly also answers an open request for it.
+    if (openKey) await db.verificationRequest.updateMany({ where: { openKey }, data: { status: "APPROVED", openKey: null, reviewedBy: u.id, reviewedAt: new Date() } });
     await audit(db, u.id, "VERIFICATION_ADD", b.listingId ? "Listing" : "User", (b.listingId ?? b.userId)!, { kind: b.kind });
     reply.code(201);
     return v;

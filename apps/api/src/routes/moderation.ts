@@ -5,12 +5,14 @@ import { moderationDecisionSchema } from "@pbs/validation";
 import type { ListingStatus } from "@pbs/domain";
 import type { AppContext } from "../context";
 import { requireRole } from "../lib/auth";
-import { notFound } from "../lib/errors";
+import { notFound, conflict } from "../lib/errors";
 import { ownerListing } from "../lib/serialize";
+import { typeDef } from "../lib/property-types";
+import { requestView } from "./verification";
 import { transition, fromRow } from "./listings";
 import { validateForSubmit } from "@pbs/validation";
 
-const include = { media: true, city: true, locality: true, owner: { select: { id: true, name: true, phone: true, createdAt: true } }, verifications: true, documents: { select: { id: true, label: true, mimeType: true, bytes: true, createdAt: true } } } as const;
+const include = { media: true, city: true, locality: true, propertyType: true, owner: { select: { id: true, name: true, phone: true, createdAt: true } }, verifications: true, verificationRequests: { orderBy: { createdAt: "desc" } }, documents: { select: { id: true, label: true, mimeType: true, bytes: true, createdAt: true } } } as const;
 
 export async function moderationRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db } = ctx;
@@ -40,7 +42,8 @@ export async function moderationRoutes(app: FastifyInstance, ctx: AppContext) {
       owner: { id: l.owner.id, name: l.owner.name, phone: l.owner.phone, memberSince: l.owner.createdAt, listingCount: ownerListingCount },
       documents: l.documents,
       verificationRecords: l.verifications.map((v) => ({ id: v.id, kind: v.kind, note: v.note, createdAt: v.createdAt })),
-      checks: validateForSubmit(fromRow(l)),
+      verificationRequests: l.verificationRequests.map(requestView),
+      checks: validateForSubmit(fromRow(l), typeDef(l.propertyType)),
       reviews, reports,
     };
   });
@@ -50,6 +53,7 @@ export async function moderationRoutes(app: FastifyInstance, ctx: AppContext) {
     const body = moderationDecisionSchema.parse(req.body);
     const l = await db.listing.findUnique({ where: { id: (req.params as { id: string }).id } });
     if (!l) throw notFound("Listing");
+    if (body.submittedAt && body.submittedAt.getTime() !== l.submittedAt?.getTime()) throw conflict("The advertiser changed this listing after you opened it. Reload and check it again.");
     const to = await transition(ctx, l, body.decision, "MODERATOR", mod.id);
     await db.moderationReview.create({ data: { listingId: l.id, moderatorId: mod.id, decision: body.decision, note: body.note ?? null, fromStatus: l.status, toStatus: to } });
     const msg = {

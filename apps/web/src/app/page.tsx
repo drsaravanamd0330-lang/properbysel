@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { CATEGORY_LABEL, PROPERTY_CATEGORIES } from "@pbs/domain";
-import { publicApi } from "@/lib/server-api";
+import { publicApi, propertyTypes } from "@/lib/server-api";
 import { BRAND } from "@/lib/config";
 import { HeroSearch } from "@/components/HeroSearch";
 import { ListingCard } from "@/components/ListingCard";
@@ -13,7 +12,7 @@ export default async function Home() {
     const [c, s, l] = await Promise.all([publicApi.geo.cities(), publicApi.search({ city: "chennai", pageSize: 8 }), publicApi.geo.localities("chennai")]);
     cities = c.items; listings = s.items; localities = l.items;
   } catch { failed = true; }
-  const t = await getT();
+  const [t, types] = await Promise.all([getT(), propertyTypes()]);
 
   return (
     <>
@@ -22,7 +21,7 @@ export default async function Home() {
           <div className="tag">{BRAND.secondary}</div>
           <h1>{BRAND.positioning}</h1>
           <p style={{ color: "#DCE6F2", maxWidth: 620, marginTop: 0 }}>{t("home.lede")}</p>
-          <HeroSearch cities={cities.length ? cities : [{ id: "", name: "Chennai", slug: "chennai", state: "Tamil Nadu" }]} />
+          <HeroSearch cities={cities.length ? cities : [{ id: "", name: "Chennai", slug: "chennai", state: "Tamil Nadu" }]} types={types.map(({ code, label }) => ({ code, label }))} />
         </div>
       </section>
 
@@ -32,7 +31,7 @@ export default async function Home() {
         <section className="section" aria-labelledby="cat-h">
           <h2 id="cat-h">{t("home.browseByType")}</h2>
           <div className="cat-grid">
-            {PROPERTY_CATEGORIES.map((c) => <Link key={c} className="card cat" href={`/search?category=${c}&city=chennai`}>{CATEGORY_LABEL[c]}</Link>)}
+            {types.map((c) => <Link key={c.code} className="card cat" href={`/search?category=${c.code}&city=chennai`}>{c.label}</Link>)}
           </div>
         </section>
 

@@ -10,7 +10,7 @@ import { requireUser } from "../lib/auth";
 import { audit } from "../lib/audit";
 
 type SearchQuery = z.infer<typeof searchQuerySchema>;
-const include = { media: true, city: true, locality: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
+const include = { media: true, city: true, locality: true, propertyType: true, owner: { select: { id: true, name: true } }, verifications: true } as const;
 const arr = <T>(v: T | T[] | undefined): T[] | undefined => (v === undefined ? undefined : Array.isArray(v) ? v : [v]);
 
 /** The single definition of "publicly visible". */

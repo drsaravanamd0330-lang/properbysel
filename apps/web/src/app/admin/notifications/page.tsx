@@ -5,7 +5,7 @@ import { api } from "@/lib/client-api";
 import { useApi, Loading, ErrorBox } from "@/components/useApi";
 import { fmtDateTime } from "@/lib/format";
 
-const TYPES = ["NEW_ENQUIRY", "VISIT_REQUESTED", "VISIT_UPDATED", "LISTING_APPROVE", "LISTING_REQUEST_CHANGES", "LISTING_REJECT", "LISTING_EXPIRED", "LISTING_TAKEN_DOWN", "SAVED_SEARCH_MATCH", "TICKET_REPLY"];
+const TYPES = ["NEW_ENQUIRY", "VISIT_REQUESTED", "VISIT_UPDATED", "LISTING_APPROVE", "LISTING_REQUEST_CHANGES", "LISTING_REJECT", "LISTING_EXPIRED", "LISTING_TAKEN_DOWN", "VERIFICATION_UPDATED", "SAVED_SEARCH_MATCH", "TICKET_REPLY"];
 const STATUS_HELP: Record<string, string> = { SENT: "accepted by the provider", SIMULATED: "development only, nothing sent", NOT_CONFIGURED: "no provider credentials", SKIPPED: "no address or approved template", FAILED: "provider refused", PENDING: "queued" };
 
 export default function AdminNotifications() {
